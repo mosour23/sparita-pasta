@@ -1,0 +1,1663 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../data/admin_repository.dart';
+import '../data/supabase_config.dart';
+import '../l10n/app_localizations.dart';
+import '../providers/branch_provider.dart';
+import '../providers/catalog_provider.dart';
+import '../utils/saudi_formatters.dart';
+import '../models/reservation.dart';
+import '../widgets/food_item_image.dart';
+
+class AdminScreen extends StatefulWidget {
+  const AdminScreen({super.key});
+
+  @override
+  State<AdminScreen> createState() => _AdminScreenState();
+}
+
+class _AdminScreenState extends State<AdminScreen> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  late final SupabaseClient? _client = SupabaseConfig.client;
+  String? _role;
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_client?.auth.currentUser != null) _loadRole();
+  }
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _signIn() async {
+    if (_client == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await _client.auth.signInWithPassword(
+        email: _email.text.trim(),
+        password: _password.text,
+      );
+      await _loadRole();
+    } catch (error) {
+      if (mounted) setState(() => _error = _friendlyError(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _loadRole() async {
+    final user = _client?.auth.currentUser;
+    if (user == null || _client == null) {
+      if (mounted) setState(() => _role = null);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final role = await AdminRepository(_client).userRole(user.id);
+      if (mounted) setState(() => _role = role);
+    } catch (error) {
+      if (mounted) setState(() => _error = _friendlyError(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _signOut() async {
+    await _client?.auth.signOut();
+    if (mounted) setState(() => _role = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_client == null) {
+      return _AdminDashboard(
+        repository: AdminRepository.demo(),
+        isAdmin: true,
+        email: '',
+        demo: true,
+        onSignOut: () => Navigator.of(context).maybePop(),
+      );
+    }
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      return _AdminLoginPage(
+        email: _email,
+        password: _password,
+        busy: _busy,
+        error: _error,
+        onSubmit: _signIn,
+      );
+    }
+    if (_busy && _role == null && _error == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_role != 'admin' && _role != 'staff') {
+      return _UnauthorizedPage(
+        error: _error,
+        onSignOut: _signOut,
+        onRetry: _loadRole,
+      );
+    }
+    return _AdminDashboard(
+      repository: AdminRepository(_client),
+      isAdmin: _role == 'admin',
+      email: user.email ?? '',
+      demo: false,
+      onSignOut: _signOut,
+    );
+  }
+}
+
+String _friendlyError(Object error) {
+  if (error is AuthException) return error.message;
+  if (error is PostgrestException) return error.message;
+  return error.toString();
+}
+
+class _SupabaseSetupPage extends StatelessWidget {
+  const _SupabaseSetupPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = context.l10n.isArabic;
+    return Scaffold(
+      appBar: AppBar(title: Text(ar ? 'إعداد إدارة المطعم' : 'Admin setup')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: ListView(
+            padding: const EdgeInsets.all(24),
+            shrinkWrap: true,
+            children: [
+              const Icon(Icons.cloud_off_rounded, size: 54),
+              const SizedBox(height: 16),
+              Text(
+                ar ? 'قاعدة البيانات غير مهيأة' : 'Database not configured',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                ar
+                    ? 'أنشئ مشروع Supabase، شغّل ملف التهيئة الموجود في مجلد supabase، ثم أعد تشغيل التطبيق بمفتاح المشروع العام. لا تضع مفتاح service_role في التطبيق.'
+                    : 'Create a Supabase project, run the SQL setup in the supabase folder, then restart with the project URL and publishable key. Never put a service_role key in the app.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 18),
+              const SelectableText(
+                'flutter run --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY',
+                textAlign: TextAlign.center,
+              ),
+              if (SupabaseConfig.initializationError != null) ...[
+                const SizedBox(height: 16),
+                Text(SupabaseConfig.initializationError!,
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error)),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AdminLoginPage extends StatelessWidget {
+  const _AdminLoginPage({
+    required this.email,
+    required this.password,
+    required this.busy,
+    required this.error,
+    required this.onSubmit,
+  });
+
+  final TextEditingController email;
+  final TextEditingController password;
+  final bool busy;
+  final String? error;
+  final VoidCallback onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = context.l10n.isArabic;
+    return Scaffold(
+      appBar: AppBar(title: Text(ar ? 'دخول الموظفين' : 'Staff sign in')),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(22),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Icon(Icons.admin_panel_settings_rounded,
+                        size: 48, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(height: 14),
+                    Text(
+                      ar ? 'إدارة المطعم' : 'Restaurant admin',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 18),
+                    TextField(
+                      controller: email,
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.username],
+                      decoration: InputDecoration(
+                        labelText: ar ? 'البريد الإلكتروني' : 'Email',
+                        prefixIcon: const Icon(Icons.email_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: password,
+                      obscureText: true,
+                      autofillHints: const [AutofillHints.password],
+                      onSubmitted: (_) => onSubmit(),
+                      decoration: InputDecoration(
+                        labelText: ar ? 'كلمة المرور' : 'Password',
+                        prefixIcon: const Icon(Icons.lock_outline_rounded),
+                      ),
+                    ),
+                    if (error != null) ...[
+                      const SizedBox(height: 12),
+                      Text(error!,
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.error)),
+                    ],
+                    const SizedBox(height: 18),
+                    FilledButton(
+                      onPressed: busy ? null : onSubmit,
+                      child: busy
+                          ? const SizedBox.square(
+                              dimension: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(ar ? 'دخول' : 'Sign in'),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      ar
+                          ? 'يجب إنشاء حساب الموظف وإسناد صلاحية له من لوحة Supabase.'
+                          : 'Staff accounts and roles are created by the owner in Supabase.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _UnauthorizedPage extends StatelessWidget {
+  const _UnauthorizedPage({
+    required this.error,
+    required this.onSignOut,
+    required this.onRetry,
+  });
+
+  final String? error;
+  final VoidCallback onSignOut;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = context.l10n.isArabic;
+    return Scaffold(
+      appBar:
+          AppBar(title: Text(ar ? 'صلاحية غير كافية' : 'Access not granted')),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.no_accounts_rounded, size: 52),
+              const SizedBox(height: 12),
+              Text(
+                error ??
+                    (ar
+                        ? 'هذا الحساب ليس ضمن فريق المطعم. اطلب من المسؤول إضافته.'
+                        : 'This account is not assigned a restaurant staff role. Ask the owner to provision it.'),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                children: [
+                  OutlinedButton(
+                      onPressed: onRetry,
+                      child: Text(ar ? 'إعادة المحاولة' : 'Retry')),
+                  FilledButton(
+                      onPressed: onSignOut,
+                      child: Text(ar ? 'تسجيل الخروج' : 'Sign out')),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AdminDashboard extends StatelessWidget {
+  const _AdminDashboard({
+    required this.repository,
+    required this.isAdmin,
+    required this.email,
+    required this.demo,
+    required this.onSignOut,
+  });
+
+  final AdminRepository repository;
+  final bool isAdmin;
+  final String email;
+  final bool demo;
+  final VoidCallback onSignOut;
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = context.l10n.isArabic;
+    return DefaultTabController(
+      length: 4,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(ar ? 'إدارة المطعم' : 'Restaurant admin'),
+          actions: [
+            if (demo)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: Center(
+                  child: Chip(
+                    avatar: const Icon(Icons.visibility_outlined, size: 16),
+                    label: Text(ar ? 'عرض تجريبي' : 'Demo'),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+              ),
+            if (email.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Center(
+                  child: Tooltip(
+                      message: email,
+                      child: const Icon(Icons.account_circle_outlined)),
+                ),
+              ),
+            IconButton(
+              tooltip: ar ? 'تسجيل الخروج' : 'Sign out',
+              onPressed: onSignOut,
+              icon: const Icon(Icons.logout_rounded),
+            ),
+          ],
+          bottom: TabBar(
+            isScrollable: true,
+            tabs: [
+              Tab(
+                  icon: const Icon(Icons.receipt_long_rounded),
+                  text: ar ? 'الطلبات' : 'Orders'),
+              const Tab(
+                icon: Icon(Icons.event_available_rounded),
+                text: 'Reservations',
+              ),
+              Tab(
+                  icon: const Icon(Icons.restaurant_menu_rounded),
+                  text: ar ? 'القائمة' : 'Menu'),
+              Tab(
+                  icon: const Icon(Icons.storefront_rounded),
+                  text: ar ? 'الفروع' : 'Branches'),
+            ],
+          ),
+        ),
+        body: Column(
+          children: [
+            if (demo) _DemoPreviewBanner(isArabic: ar),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  _OrdersTab(repository: repository),
+                  _ReservationsTab(repository: repository),
+                  isAdmin
+                      ? _MenuTab(repository: repository)
+                      : _AdminOnlyMessage(isArabic: ar),
+                  isAdmin
+                      ? _BranchesTab(repository: repository)
+                      : _AdminOnlyMessage(isArabic: ar),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DemoPreviewBanner extends StatelessWidget {
+  const _DemoPreviewBanner({required this.isArabic});
+
+  final bool isArabic;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        color: Theme.of(context).colorScheme.secondaryContainer,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.info_outline_rounded,
+                color: Theme.of(context).colorScheme.onSecondaryContainer),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isArabic
+                        ? 'وضع العرض التجريبي: بيانات القائمة والفروع للمعاينة فقط. التعديلات مؤقتة وتُحذف عند إعادة التحميل. لا يستقبل هذا الوضع طلبات حقيقية.'
+                        : 'Demo preview: menu and branch data are for review only. Changes are temporary and reset on reload. This mode cannot receive real orders.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSecondaryContainer,
+                        ),
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TextButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const _SupabaseSetupPage(),
+                        ),
+                      ),
+                      icon: const Icon(Icons.cloud_outlined, size: 18),
+                      label: Text(
+                          isArabic ? 'إعداد قاعدة البيانات' : 'Database setup'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+class _AdminOnlyMessage extends StatelessWidget {
+  const _AdminOnlyMessage({required this.isArabic});
+  final bool isArabic;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(isArabic
+              ? 'هذه الصفحة متاحة لحسابات المسؤول فقط.'
+              : 'This section is available to admin accounts only.'),
+        ),
+      );
+}
+
+class _OrdersTab extends StatefulWidget {
+  const _OrdersTab({required this.repository});
+  final AdminRepository repository;
+
+  @override
+  State<_OrdersTab> createState() => _OrdersTabState();
+}
+
+class _OrdersTabState extends State<_OrdersTab> {
+  late Future<List<Map<String, dynamic>>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.repository.orders();
+  }
+
+  void _reload() => setState(() => _future = widget.repository.orders());
+
+  Future<void> _changeStatus(String id, String status) async {
+    try {
+      await widget.repository.setOrderStatus(id, status);
+      _reload();
+    } catch (error) {
+      if (mounted) _showError(context, error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = context.l10n.isArabic;
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError)
+          return _ErrorPanel(error: snapshot.error!, onRetry: _reload);
+        final orders = snapshot.data ?? [];
+        if (orders.isEmpty) {
+          final isDemo = widget.repository.isDemo;
+          return _EmptyPanel(
+            icon: Icons.receipt_long_outlined,
+            title: isDemo
+                ? 'No demo orders yet'
+                : ar
+                    ? 'لا توجد طلبات محفوظة'
+                    : 'No saved orders yet',
+            message: isDemo
+                ? 'Place an order in customer checkout to see it here.'
+                : ar
+                    ? 'إتمام الطلب في تطبيق العملاء ما زال تجريبيًا ولا يرسل الطلبات إلى قاعدة البيانات.'
+                    : 'Customer checkout is still a demo and does not submit orders to this database.',
+            onRefresh: _reload,
+          );
+        }
+        return RefreshIndicator(
+          onRefresh: () async => _reload(),
+          child: ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: orders.length,
+            itemBuilder: (context, index) {
+              final order = orders[index];
+              final id = order['id'] as String;
+              final status = (order['status'] as String?) ?? 'pending';
+              return Card(
+                clipBehavior: Clip.antiAlias,
+                child: ExpansionTile(
+                  leading:
+                      const CircleAvatar(child: Icon(Icons.receipt_rounded)),
+                  title: Text('${order['order_number'] ?? id.substring(0, 8)}'),
+                  subtitle: Text(
+                    '${order['customer_name'] ?? (ar ? 'عميل' : 'Customer')} · ${order['customer_phone'] ?? ''}\n${_dateLabel(order['created_at'])} · ${order['fulfillment_type'] ?? ''}',
+                  ),
+                  trailing: DropdownButton<String>(
+                    value: _statuses.contains(status) ? status : 'pending',
+                    underline: const SizedBox.shrink(),
+                    items: _statuses
+                        .map((value) => DropdownMenuItem(
+                            value: value, child: Text(_statusLabel(value))))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null && value != status)
+                        _changeStatus(id, value);
+                    },
+                  ),
+                  children: [
+                    FutureBuilder<List<Map<String, dynamic>>>(
+                      future: widget.repository.orderItems(id),
+                      builder: (context, itemSnapshot) {
+                        if (itemSnapshot.hasError) {
+                          return ListTile(
+                              title: Text(_friendlyError(itemSnapshot.error!)));
+                        }
+                        if (!itemSnapshot.hasData) {
+                          return const Padding(
+                            padding: EdgeInsets.all(18),
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        }
+                        return Column(
+                          children: [
+                            for (final item in itemSnapshot.data!)
+                              ListTile(
+                                dense: true,
+                                title: Text(
+                                    '${item['quantity']} × ${item['item_name_snapshot']}'),
+                                subtitle: Text(
+                                    '${item['selected_options'] ?? ''} ${item['instructions'] ?? ''}'
+                                        .trim()),
+                                trailing: Text(SaudiFormatters.formatSarSigned(
+                                  (item['unit_price_sar'] as num?)
+                                          ?.toDouble() ??
+                                      0,
+                                  arabic: ar,
+                                )),
+                              ),
+                            if (order['payment_method'] != null)
+                              ListTile(
+                                dense: true,
+                                leading: const Icon(Icons.payments_outlined),
+                                title: const Text('Payment Method'),
+                                subtitle: Text(
+                                  order['payment_method'].toString(),
+                                ),
+                              ),
+                            if (order['branch_name'] != null)
+                              ListTile(
+                                dense: true,
+                                leading: const Icon(Icons.storefront_outlined),
+                                title: const Text('Branch'),
+                                subtitle: Text(order['branch_name'].toString()),
+                              ),
+                            if (order['delivery_address'] != null)
+                              ListTile(
+                                dense: true,
+                                leading: const Icon(Icons.location_on_outlined),
+                                title: Text(
+                                    '${ar ? 'العنوان' : 'Address'}: ${order['delivery_address']}'),
+                              ),
+                            ListTile(
+                              title: Text(ar ? 'الإجمالي' : 'Total'),
+                              trailing: Text(SaudiFormatters.formatSarSigned(
+                                (order['total_sar'] as num?)?.toDouble() ?? 0,
+                                arabic: ar,
+                              )),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+const _statuses = [
+  'pending',
+  'confirmed',
+  'preparing',
+  'ready',
+  'completed',
+  'cancelled'
+];
+
+String _statusLabel(String status) {
+  if (status.isEmpty) return status;
+  return status[0].toUpperCase() + status.substring(1);
+}
+
+String _dateLabel(dynamic value) {
+  final parsed = DateTime.tryParse(value?.toString() ?? '');
+  return parsed?.toLocal().toString().substring(0, 16) ?? '';
+}
+
+class _ReservationsTab extends StatefulWidget {
+  const _ReservationsTab({required this.repository});
+
+  final AdminRepository repository;
+
+  @override
+  State<_ReservationsTab> createState() => _ReservationsTabState();
+}
+
+class _ReservationsTabState extends State<_ReservationsTab> {
+  List<Reservation> _reservations = [];
+  bool _loading = true;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final reservations = await widget.repository.reservations();
+      if (mounted) setState(() => _reservations = reservations);
+    } catch (error) {
+      if (mounted) setState(() => _error = error);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _changeStatus(String id, String status) async {
+    try {
+      await widget.repository.setReservationStatus(id, status);
+      final reservations = await widget.repository.reservations();
+      if (mounted) setState(() => _reservations = reservations);
+    } catch (error) {
+      if (mounted) _showError(context, error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null) {
+      return _ErrorPanel(error: _error!, onRetry: _load);
+    }
+    if (_reservations.isEmpty) {
+      return _EmptyPanel(
+        icon: Icons.event_busy_outlined,
+        title: 'No reservations yet',
+        message:
+            'Customer bookings will appear here after they are submitted in the app.',
+        onRefresh: _load,
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: _reservations.length,
+        itemBuilder: (context, index) {
+          final reservation = _reservations[index];
+          return Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 10,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const CircleAvatar(
+                      child: Icon(Icons.event_available_rounded),
+                    ),
+                    title: Text(_reservationDateLabel(reservation.date)),
+                    subtitle: Text(
+                      reservation.time +
+                          ' · ' +
+                          reservation.guests.toString() +
+                          (reservation.guests == 1 ? ' guest' : ' guests'),
+                    ),
+                    trailing: DropdownButton<String>(
+                      value: reservation.status,
+                      underline: const SizedBox.shrink(),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'Pending',
+                          child: Text('Pending'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Confirmed',
+                          child: Text('Confirmed'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null && value != reservation.status) {
+                          _changeStatus(reservation.id, value);
+                        }
+                      },
+                    ),
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      Chip(
+                        avatar: Icon(
+                          reservation.isFamilySection
+                              ? Icons.family_restroom_rounded
+                              : Icons.chair_alt_outlined,
+                        ),
+                        label: Text(
+                          reservation.isFamilySection
+                              ? 'Family Section'
+                              : 'Family Section not requested',
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+String _reservationDateLabel(DateTime date) {
+  const months = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+  return months[date.month - 1] +
+      ' ' +
+      date.day.toString() +
+      ', ' +
+      date.year.toString();
+}
+
+class _MenuTab extends StatefulWidget {
+  const _MenuTab({required this.repository});
+  final AdminRepository repository;
+
+  @override
+  State<_MenuTab> createState() => _MenuTabState();
+}
+
+class _MenuTabState extends State<_MenuTab> {
+  List<Map<String, dynamic>> _items = [];
+  List<Map<String, dynamic>> _categories = [];
+  bool _loading = true;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final results = await Future.wait([
+        widget.repository.menuItems(),
+        widget.repository.categories(),
+      ]);
+      if (mounted) {
+        setState(() {
+          _items = results[0];
+          _categories = results[1];
+          _loading = false;
+        });
+      }
+    } catch (error) {
+      if (mounted)
+        setState(() {
+          _error = error;
+          _loading = false;
+        });
+    }
+  }
+
+  Future<void> _edit({Map<String, dynamic>? item}) async {
+    final values = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => _MenuItemDialog(item: item, categories: _categories),
+    );
+    if (values == null) return;
+    if (!mounted) return;
+    final catalog = context.read<CatalogProvider>();
+    try {
+      await widget.repository.saveMenuItem(values, id: item?['id'] as String?);
+      await catalog.load();
+      await _load();
+    } catch (error) {
+      if (mounted) _showError(context, error);
+    }
+  }
+
+  Future<void> _options(Map<String, dynamic> item) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) =>
+          _ItemOptionsDialog(repository: widget.repository, item: item),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = context.l10n.isArabic;
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_error != null) return _ErrorPanel(error: _error!, onRetry: _load);
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Row(
+            children: [
+              Expanded(
+                  child: Text(ar ? 'أصناف القائمة' : 'Menu items',
+                      style: Theme.of(context).textTheme.titleMedium)),
+              FilledButton.icon(
+                onPressed: () => _edit(),
+                icon: const Icon(Icons.add_rounded),
+                label: Text(ar ? 'إضافة' : 'Add'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _items.isEmpty
+              ? _EmptyPanel(
+                  icon: Icons.restaurant_menu_rounded,
+                  title: ar ? 'القائمة فارغة' : 'Menu is empty',
+                  message: ar
+                      ? 'أضف أول صنف أو شغّل بيانات الفئات من ملف SQL.'
+                      : 'Add your first item or seed the categories using the SQL setup.',
+                  onRefresh: _load,
+                )
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+                    itemCount: _items.length,
+                    itemBuilder: (context, index) {
+                      final item = _items[index];
+                      final category =
+                          _categoryById(_categories, item['category_id']);
+                      final name = _localized(item, 'name', ar);
+                      final available = item['is_available'] == true;
+                      return Card(
+                        child: ListTile(
+                          leading:
+                              _MenuThumb(url: item['image_url'] as String?),
+                          title: Text(name),
+                          subtitle: Text(
+                              '${category == null ? '' : _localized(category, 'name', ar)} · ${SaudiFormatters.formatSarSigned((item['price_sar'] as num?)?.toDouble() ?? 0, arabic: ar)}'),
+                          isThreeLine: item['allergen_codes'] is List &&
+                              (item['allergen_codes'] as List).isNotEmpty,
+                          trailing: Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Switch(
+                                  value: available,
+                                  onChanged: (value) async {
+                                    final catalog =
+                                        context.read<CatalogProvider>();
+                                    try {
+                                      await widget.repository
+                                          .setMenuAvailability(
+                                              item['id'] as String, value);
+                                      await catalog.load();
+                                      await _load();
+                                    } catch (error) {
+                                      if (context.mounted) {
+                                        _showError(context, error);
+                                      }
+                                    }
+                                  }),
+                              PopupMenuButton<String>(
+                                onSelected: (value) {
+                                  if (value == 'edit') _edit(item: item);
+                                  if (value == 'options') _options(item);
+                                },
+                                itemBuilder: (_) => [
+                                  PopupMenuItem(
+                                      value: 'edit',
+                                      child: Text(ar ? 'تعديل' : 'Edit')),
+                                  PopupMenuItem(
+                                      value: 'options',
+                                      child: Text(ar
+                                          ? 'خيارات الصنف'
+                                          : 'Item options')),
+                                ],
+                              ),
+                            ],
+                          ),
+                          onTap: () => _edit(item: item),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+String _localized(Map<String, dynamic> row, String field, bool ar) {
+  final languageSuffix = ar ? 'ar' : 'en';
+  final localized = row['${field}_$languageSuffix']?.toString();
+  return localized?.isNotEmpty == true
+      ? localized!
+      : (row['${field}_en']?.toString() ?? '');
+}
+
+Map<String, dynamic>? _categoryById(
+  List<Map<String, dynamic>> categories,
+  dynamic id,
+) {
+  for (final category in categories) {
+    if (category['id'] == id) return category;
+  }
+  return null;
+}
+
+class _MenuThumb extends StatelessWidget {
+  const _MenuThumb({required this.url});
+  final String? url;
+
+  @override
+  Widget build(BuildContext context) {
+    if (url == null || url!.isEmpty)
+      return const CircleAvatar(child: Icon(Icons.restaurant_rounded));
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: FoodItemImage(
+        assetPath: url!.startsWith('assets/') ? url! : '',
+        networkUrl: url!.startsWith('assets/') ? null : url,
+        width: 52,
+        height: 52,
+        fit: BoxFit.cover,
+      ),
+    );
+  }
+}
+
+class _MenuItemDialog extends StatefulWidget {
+  const _MenuItemDialog({required this.item, required this.categories});
+  final Map<String, dynamic>? item;
+  final List<Map<String, dynamic>> categories;
+
+  @override
+  State<_MenuItemDialog> createState() => _MenuItemDialogState();
+}
+
+class _MenuItemDialogState extends State<_MenuItemDialog> {
+  late final _nameEn =
+      TextEditingController(text: widget.item?['name_en']?.toString());
+  late final _nameAr =
+      TextEditingController(text: widget.item?['name_ar']?.toString());
+  late final _descriptionEn =
+      TextEditingController(text: widget.item?['description_en']?.toString());
+  late final _descriptionAr =
+      TextEditingController(text: widget.item?['description_ar']?.toString());
+  late final _price =
+      TextEditingController(text: widget.item?['price_sar']?.toString());
+  late final _image =
+      TextEditingController(text: widget.item?['image_url']?.toString());
+  late final _allergens = TextEditingController(
+      text: (widget.item?['allergen_codes'] as List?)?.join(', '));
+  String? _categoryId;
+  bool _available = true;
+  bool _featured = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _categoryId = widget.item?['category_id'] as String?;
+    _available = widget.item?['is_available'] as bool? ?? true;
+    _featured = widget.item?['is_featured'] as bool? ?? false;
+  }
+
+  @override
+  void dispose() {
+    for (final c in [
+      _nameEn,
+      _nameAr,
+      _descriptionEn,
+      _descriptionAr,
+      _price,
+      _image,
+      _allergens
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = context.l10n.isArabic;
+    return AlertDialog(
+      title: Text(widget.item == null
+          ? (ar ? 'إضافة صنف' : 'Add menu item')
+          : (ar ? 'تعديل الصنف' : 'Edit menu item')),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _formField(_nameEn, 'Name (English)', 'الاسم بالإنجليزية'),
+              _formField(_nameAr, 'Name (Arabic)', 'الاسم بالعربية'),
+              _formField(
+                  _descriptionEn, 'Description (English)', 'الوصف بالإنجليزية',
+                  maxLines: 2),
+              _formField(
+                  _descriptionAr, 'Description (Arabic)', 'الوصف بالعربية',
+                  maxLines: 2),
+              DropdownButtonFormField<String>(
+                value: widget.categories.any((row) => row['id'] == _categoryId)
+                    ? _categoryId
+                    : null,
+                decoration:
+                    InputDecoration(labelText: ar ? 'الفئة' : 'Category'),
+                items: widget.categories
+                    .map((row) => DropdownMenuItem<String>(
+                          value: row['id'] as String,
+                          child: Text(_localized(row, 'name', ar)),
+                        ))
+                    .toList(),
+                onChanged: (value) => setState(() => _categoryId = value),
+              ),
+              _formField(_price, 'Price (SAR)', 'السعر (ريال)',
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true)),
+              _formField(_image, 'Image URL or asset path',
+                  'رابط الصورة أو مسار الملف'),
+              _formField(_allergens, 'Allergens (comma separated)',
+                  'مسببات الحساسية (افصل بفواصل)'),
+              SwitchListTile(
+                  title: Text(ar ? 'متاح للطلب' : 'Available to order'),
+                  value: _available,
+                  onChanged: (v) => setState(() => _available = v)),
+              SwitchListTile(
+                  title: Text(ar ? 'طبق مميز' : 'Featured dish'),
+                  value: _featured,
+                  onChanged: (v) => setState(() => _featured = v)),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(ar ? 'إلغاء' : 'Cancel')),
+        FilledButton(
+          onPressed: () {
+            final parsedPrice = double.tryParse(_price.text.trim());
+            if (_nameEn.text.trim().isEmpty ||
+                parsedPrice == null ||
+                _categoryId == null) return;
+            Navigator.pop(context, {
+              'category_id': _categoryId,
+              'name_en': _nameEn.text.trim(),
+              'name_ar': _nameAr.text.trim(),
+              'description_en': _descriptionEn.text.trim(),
+              'description_ar': _descriptionAr.text.trim(),
+              'price_sar': parsedPrice,
+              'image_url':
+                  _image.text.trim().isEmpty ? null : _image.text.trim(),
+              'allergen_codes': _allergens.text
+                  .split(',')
+                  .map((v) => v.trim())
+                  .where((v) => v.isNotEmpty)
+                  .toList(),
+              'is_available': _available,
+              'is_featured': _featured,
+            });
+          },
+          child: Text(ar ? 'حفظ' : 'Save'),
+        ),
+      ],
+    );
+  }
+
+  Widget _formField(TextEditingController c, String en, String arabic,
+          {int maxLines = 1, TextInputType? keyboardType}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: TextField(
+          controller: c,
+          maxLines: maxLines,
+          keyboardType: keyboardType,
+          decoration:
+              InputDecoration(labelText: context.l10n.isArabic ? arabic : en),
+        ),
+      );
+}
+
+class _ItemOptionsDialog extends StatefulWidget {
+  const _ItemOptionsDialog({required this.repository, required this.item});
+  final AdminRepository repository;
+  final Map<String, dynamic> item;
+
+  @override
+  State<_ItemOptionsDialog> createState() => _ItemOptionsDialogState();
+}
+
+class _ItemOptionsDialogState extends State<_ItemOptionsDialog> {
+  late Future<List<Map<String, dynamic>>> _future =
+      widget.repository.optionGroups(widget.item['id'] as String);
+
+  Future<void> _reload() async {
+    setState(() =>
+        _future = widget.repository.optionGroups(widget.item['id'] as String));
+    await _future;
+  }
+
+  Future<void> _addGroup() async {
+    final nameEn = TextEditingController();
+    final nameAr = TextEditingController();
+    var required = false;
+    var selectionType = 'single';
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+                title: Text(context.l10n.isArabic
+                    ? 'مجموعة خيارات جديدة'
+                    : 'New option group'),
+                content: Column(mainAxisSize: MainAxisSize.min, children: [
+                  TextField(
+                      controller: nameEn,
+                      decoration:
+                          const InputDecoration(labelText: 'Name (English)')),
+                  TextField(
+                      controller: nameAr,
+                      decoration:
+                          const InputDecoration(labelText: 'Name (Arabic)')),
+                  DropdownButtonFormField<String>(
+                    value: selectionType,
+                    decoration: InputDecoration(
+                        labelText: context.l10n.isArabic
+                            ? 'نوع الاختيار'
+                            : 'Selection type'),
+                    items: [
+                      DropdownMenuItem(
+                          value: 'single',
+                          child: Text(context.l10n.isArabic
+                              ? 'اختيار واحد'
+                              : 'Choose one')),
+                      DropdownMenuItem(
+                          value: 'multiple',
+                          child: Text(context.l10n.isArabic
+                              ? 'اختيارات متعددة'
+                              : 'Choose multiple')),
+                    ],
+                    onChanged: (value) =>
+                        setDialogState(() => selectionType = value ?? 'single'),
+                  ),
+                  SwitchListTile(
+                      title:
+                          Text(context.l10n.isArabic ? 'إلزامي' : 'Required'),
+                      value: required,
+                      onChanged: (v) => setDialogState(() => required = v)),
+                ]),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text(context.l10n.isArabic ? 'إلغاء' : 'Cancel')),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(context, {
+                            'name_en': nameEn.text.trim(),
+                            'name_ar': nameAr.text.trim(),
+                            'selection_type': selectionType,
+                            'min_selections': required ? 1 : 0,
+                            'max_selections': selectionType == 'single' ? 1 : 5,
+                            'is_required': required,
+                            'is_active': true
+                          }),
+                      child: Text(context.l10n.isArabic ? 'إنشاء' : 'Create')),
+                ],
+              )),
+    );
+    nameEn.dispose();
+    nameAr.dispose();
+    if (result == null || (result['name_en'] as String).isEmpty) return;
+    try {
+      await widget.repository
+          .addOptionGroup(widget.item['id'] as String, result);
+      await _reload();
+    } catch (error) {
+      if (mounted) _showError(context, error);
+    }
+  }
+
+  Future<void> _addChoice(String groupId) async {
+    final en = TextEditingController();
+    final ar = TextEditingController();
+    final price = TextEditingController(text: '0');
+    final values = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title:
+            Text(context.l10n.isArabic ? 'إضافة اختيار' : 'Add option choice'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+              controller: en,
+              decoration: const InputDecoration(labelText: 'Label (English)')),
+          TextField(
+              controller: ar,
+              decoration: const InputDecoration(labelText: 'Label (Arabic)')),
+          TextField(
+              controller: price,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration:
+                  const InputDecoration(labelText: 'Extra price (SAR)')),
+        ]),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(context.l10n.isArabic ? 'إلغاء' : 'Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, {
+                    'label_en': en.text.trim(),
+                    'label_ar': ar.text.trim(),
+                    'price_delta_sar': double.tryParse(price.text) ?? 0,
+                    'is_available': true
+                  }),
+              child: Text(context.l10n.isArabic ? 'حفظ' : 'Save')),
+        ],
+      ),
+    );
+    en.dispose();
+    ar.dispose();
+    price.dispose();
+    if (values == null || (values['label_en'] as String).isEmpty) return;
+    try {
+      await widget.repository.addOptionChoice(groupId, values);
+      await _reload();
+    } catch (error) {
+      if (mounted) _showError(context, error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = context.l10n.isArabic;
+    return AlertDialog(
+      title: Text(
+          '${ar ? 'خيارات' : 'Options'} · ${_localized(widget.item, 'name', ar)}'),
+      content: SizedBox(
+        width: 520,
+        child: FutureBuilder<List<Map<String, dynamic>>>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) return Text(_friendlyError(snapshot.error!));
+            if (!snapshot.hasData)
+              return const Center(child: CircularProgressIndicator());
+            if (snapshot.data!.isEmpty)
+              return Text(ar
+                  ? 'لا توجد مجموعات خيارات بعد.'
+                  : 'No option groups yet. Add pasta types, sauces, or extras.');
+            return ListView(
+              shrinkWrap: true,
+              children: [
+                for (final group in snapshot.data!)
+                  ExpansionTile(
+                    title: Text(_localized(group, 'name', ar)),
+                    subtitle: Text(group['is_required'] == true
+                        ? (ar ? 'مطلوب' : 'Required')
+                        : (ar ? 'اختياري' : 'Optional')),
+                    trailing: IconButton(
+                        onPressed: () => _addChoice(group['id'] as String),
+                        icon: const Icon(Icons.add_circle_outline),
+                        tooltip: ar ? 'إضافة اختيار' : 'Add choice'),
+                    children: [
+                      for (final raw
+                          in (group['option_choices'] as List? ?? []))
+                        ListTile(
+                          dense: true,
+                          title: Text(_localized(
+                              Map<String, dynamic>.from(raw as Map),
+                              'label',
+                              ar)),
+                          trailing: Text(SaudiFormatters.formatSarSigned(
+                              (raw['price_delta_sar'] as num?)?.toDouble() ?? 0,
+                              arabic: ar)),
+                        ),
+                    ],
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton.icon(
+            onPressed: _addGroup,
+            icon: const Icon(Icons.add),
+            label: Text(ar ? 'مجموعة' : 'Add group')),
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(ar ? 'إغلاق' : 'Close')),
+      ],
+    );
+  }
+}
+
+class _BranchesTab extends StatefulWidget {
+  const _BranchesTab({required this.repository});
+  final AdminRepository repository;
+
+  @override
+  State<_BranchesTab> createState() => _BranchesTabState();
+}
+
+class _BranchesTabState extends State<_BranchesTab> {
+  late Future<List<Map<String, dynamic>>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.repository.branches();
+  }
+
+  void _reload() => setState(() => _future = widget.repository.branches());
+
+  Future<void> _edit(Map<String, dynamic> branch) async {
+    final fields = <String, TextEditingController>{
+      'name_en': TextEditingController(text: branch['name_en']?.toString()),
+      'name_ar': TextEditingController(text: branch['name_ar']?.toString()),
+      'address_en':
+          TextEditingController(text: branch['address_en']?.toString()),
+      'address_ar':
+          TextEditingController(text: branch['address_ar']?.toString()),
+      'phone': TextEditingController(text: branch['phone']?.toString()),
+      'whatsapp_number':
+          TextEditingController(text: branch['whatsapp_number']?.toString()),
+      'map_query': TextEditingController(text: branch['map_query']?.toString()),
+      'opening_hours_en':
+          TextEditingController(text: branch['opening_hours_en']?.toString()),
+      'opening_hours_ar':
+          TextEditingController(text: branch['opening_hours_ar']?.toString()),
+    };
+    var active = branch['is_active'] == true;
+    final values = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+                title:
+                    Text(context.l10n.isArabic ? 'تعديل الفرع' : 'Edit branch'),
+                content: SizedBox(
+                  width: 520,
+                  child: SingleChildScrollView(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      for (final entry in fields.entries)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: TextField(
+                              controller: entry.value,
+                              decoration: InputDecoration(
+                                  labelText: _branchFieldLabel(
+                                      entry.key, context.l10n.isArabic))),
+                        ),
+                      SwitchListTile(
+                          title: Text(context.l10n.isArabic
+                              ? 'فرع نشط'
+                              : 'Branch active'),
+                          value: active,
+                          onChanged: (v) => setDialogState(() => active = v)),
+                    ]),
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text(context.l10n.isArabic ? 'إلغاء' : 'Cancel')),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(context, {
+                            ...fields.map((key, value) =>
+                                MapEntry(key, value.text.trim())),
+                            'is_active': active
+                          }),
+                      child: Text(context.l10n.isArabic ? 'حفظ' : 'Save')),
+                ],
+              )),
+    );
+    for (final controller in fields.values) {
+      controller.dispose();
+    }
+    if (values == null) return;
+    if (!mounted) return;
+    final branchProvider = context.read<BranchProvider>();
+    try {
+      await widget.repository.updateBranch(branch['id'] as String, values);
+      await branchProvider.load();
+      _reload();
+    } catch (error) {
+      if (mounted) _showError(context, error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = context.l10n.isArabic;
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting)
+          return const Center(child: CircularProgressIndicator());
+        if (snapshot.hasError)
+          return _ErrorPanel(error: snapshot.error!, onRetry: _reload);
+        final branches = snapshot.data ?? [];
+        if (branches.isEmpty)
+          return _EmptyPanel(
+              icon: Icons.storefront_outlined,
+              title: ar ? 'لا توجد فروع' : 'No branches',
+              message: ar
+                  ? 'أضف الفروع في قاعدة البيانات أولاً.'
+                  : 'Add branches to the database first.',
+              onRefresh: _reload);
+        return RefreshIndicator(
+          onRefresh: () async => _reload(),
+          child: ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: branches.length,
+            itemBuilder: (context, index) {
+              final branch = branches[index];
+              final hours =
+                  branch[ar ? 'opening_hours_ar' : 'opening_hours_en'] ?? '';
+              return Card(
+                child: ListTile(
+                  leading: CircleAvatar(
+                      child: Icon(branch['is_active'] == true
+                          ? Icons.storefront_rounded
+                          : Icons.store_outlined)),
+                  title: Text(_localized(branch, 'name', ar)),
+                  subtitle: Text(
+                      '${_localized(branch, 'address', ar)}\n${branch['phone'] ?? ''} · $hours'),
+                  isThreeLine: true,
+                  trailing: IconButton(
+                      onPressed: () => _edit(branch),
+                      icon: const Icon(Icons.edit_outlined),
+                      tooltip: ar ? 'تعديل' : 'Edit'),
+                  onTap: () => _edit(branch),
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+String _branchFieldLabel(String key, bool ar) {
+  final en = const {
+        'name_en': 'Name (English)',
+        'name_ar': 'Name (Arabic)',
+        'address_en': 'Address (English)',
+        'address_ar': 'Address (Arabic)',
+        'phone': 'Phone',
+        'whatsapp_number': 'WhatsApp number',
+        'map_query': 'Map search/location',
+        'opening_hours_en': 'Hours (English)',
+        'opening_hours_ar': 'Hours (Arabic)',
+      }[key] ??
+      key;
+  final arabic = const {
+        'name_en': 'الاسم بالإنجليزية',
+        'name_ar': 'الاسم بالعربية',
+        'address_en': 'العنوان بالإنجليزية',
+        'address_ar': 'العنوان بالعربية',
+        'phone': 'الهاتف',
+        'whatsapp_number': 'رقم واتساب',
+        'map_query': 'الموقع في الخرائط',
+        'opening_hours_en': 'ساعات العمل بالإنجليزية',
+        'opening_hours_ar': 'ساعات العمل بالعربية',
+      }[key] ??
+      en;
+  return ar ? arabic : en;
+}
+
+class _ErrorPanel extends StatelessWidget {
+  const _ErrorPanel({required this.error, required this.onRetry});
+  final Object error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.cloud_off_outlined, size: 42),
+            const SizedBox(height: 12),
+            Text(_friendlyError(error), textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh),
+                label:
+                    Text(context.l10n.isArabic ? 'إعادة المحاولة' : 'Retry')),
+          ]),
+        ),
+      );
+}
+
+class _EmptyPanel extends StatelessWidget {
+  const _EmptyPanel(
+      {required this.icon,
+      required this.title,
+      required this.message,
+      required this.onRefresh});
+  final IconData icon;
+  final String title;
+  final String message;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 84,
+              height: 84,
+              decoration: BoxDecoration(
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.09),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon,
+                  size: 40, color: Theme.of(context).colorScheme.primary),
+            ),
+            const SizedBox(height: 12),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: Text(title,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleLarge),
+            ),
+            const SizedBox(height: 6),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 380),
+              child: Text(message,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium),
+            ),
+            const SizedBox(height: 12),
+            IconButton(
+                onPressed: onRefresh,
+                icon: const Icon(Icons.refresh_rounded),
+                tooltip: context.l10n.isArabic ? 'تحديث' : 'Refresh'),
+          ]),
+        ),
+      );
+}
+
+void _showError(BuildContext context, Object error) {
+  ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(_friendlyError(error))));
+}

@@ -1,0 +1,292 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../models/category_model.dart';
+import '../models/food_item_model.dart';
+import '../models/restaurant_branch.dart';
+import '../models/reservation.dart';
+
+class AdminRepository {
+  AdminRepository(this.client) : isDemo = false;
+
+  AdminRepository.demo()
+      : client = null,
+        isDemo = true;
+
+  final SupabaseClient? client;
+  final bool isDemo;
+
+  static final List<Map<String, dynamic>> _demoMenuItems =
+      FoodItemModel.mockPopular().asMap().entries.map((entry) {
+    final item = entry.value;
+    return <String, dynamic>{
+      'id': item.id,
+      'category_id': item.categoryId,
+      'name_en': item.name,
+      'name_ar': item.nameArabic ?? '',
+      'description_en': item.description,
+      'description_ar': item.descriptionArabic ?? '',
+      'price_sar': item.price,
+      'image_url': item.imageUrl ?? item.imageAsset,
+      'is_featured': item.isFeatured,
+      'is_available': true,
+      'allergen_codes': item.allergenCodes,
+      'sort_order': entry.key,
+    };
+  }).toList();
+
+  static final List<Map<String, dynamic>> _demoCategories =
+      CategoryModel.mock().asMap().entries.map((entry) {
+    final category = entry.value;
+    return <String, dynamic>{
+      'id': category.id,
+      'name_en': category.name,
+      'name_ar': category.nameArabic ?? '',
+      'sort_order': entry.key,
+      'is_active': true,
+    };
+  }).toList();
+
+  static final List<Map<String, dynamic>> _demoBranches =
+      restaurantBranches.map((branch) {
+    return <String, dynamic>{
+      'id': branch.id,
+      'name_en': branch.nameKey,
+      'name_ar': branch.nameArabic ?? '',
+      'address_en': branch.addressKey,
+      'address_ar': branch.addressArabic ?? '',
+      'phone': branch.phone,
+      'whatsapp_number': branch.whatsappNumber,
+      'map_query': branch.mapQuery,
+      'opening_hours_en':
+          branch.openingHoursEnglish ?? 'Open daily, 2:00 PM - 3:00 AM',
+      'opening_hours_ar': branch.openingHoursArabic ?? '',
+      'is_active': true,
+    };
+  }).toList();
+
+  static final Map<String, List<Map<String, dynamic>>> _demoOptionGroups = {};
+  static final List<Map<String, dynamic>> _demoOrders = [];
+  static final Map<String, List<Map<String, dynamic>>> _demoOrderItems = {};
+  static final List<Reservation> _localReservations = [];
+
+  SupabaseClient get _client => client!;
+
+  Future<String?> userRole(String userId) async {
+    if (isDemo) return null;
+    final row = await _client
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', userId)
+        .maybeSingle();
+    return row?['role'] as String?;
+  }
+
+  Future<List<Map<String, dynamic>>> orders() async {
+    if (isDemo) return _copyRows(_demoOrders);
+    final rows = await _client
+        .from('orders')
+        .select(
+          'id,order_number,status,fulfillment_type,customer_name,customer_phone,delivery_address,created_at,total_sar',
+        )
+        .order('created_at', ascending: false)
+        .limit(100);
+    return _maps(rows);
+  }
+
+  Future<List<Map<String, dynamic>>> orderItems(String orderId) async {
+    if (isDemo) return _copyRows(_demoOrderItems[orderId] ?? const []);
+    final rows = await _client
+        .from('order_items')
+        .select(
+          'id,item_name_snapshot,quantity,unit_price_sar,selected_options,instructions',
+        )
+        .eq('order_id', orderId);
+    return _maps(rows);
+  }
+
+  Future<void> setOrderStatus(String orderId, String status) async {
+    if (isDemo) {
+      final index = _demoOrders.indexWhere((order) => order['id'] == orderId);
+      if (index >= 0) _demoOrders[index]['status'] = status;
+      return;
+    }
+    await _client.rpc('set_order_status', params: {
+      'p_order_id': orderId,
+      'p_new_status': status,
+    });
+  }
+
+  /// Stores an order and its item snapshots in this app session only.
+  Future<void> saveDemoOrder({
+    required Map<String, dynamic> order,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    if (!isDemo) {
+      throw StateError('Demo orders can only be saved in Local Demo Mode.');
+    }
+    final id = order['id']?.toString();
+    if (id == null || id.isEmpty) {
+      throw ArgumentError.value(order['id'], 'order.id', 'Must not be empty.');
+    }
+
+    _demoOrders.removeWhere((existing) => existing['id'] == id);
+    _demoOrders.insert(0, Map<String, dynamic>.from(order));
+    _demoOrderItems[id] = _copyRows(items);
+  }
+
+  /// Stores reservations in memory for the current app session.
+  Future<void> saveLocalReservation(Reservation reservation) async {
+    _localReservations.removeWhere((item) => item.id == reservation.id);
+    _localReservations.insert(0, reservation);
+  }
+
+  Future<List<Reservation>> reservations() async =>
+      List<Reservation>.unmodifiable(_localReservations);
+
+  Future<void> setReservationStatus(String id, String status) async {
+    final index = _localReservations.indexWhere((item) => item.id == id);
+    if (index >= 0) {
+      _localReservations[index] = _localReservations[index].copyWith(
+        status: status,
+      );
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> categories() async {
+    if (isDemo) return _copyRows(_demoCategories);
+    final rows = await _client
+        .from('categories')
+        .select('id,name_en,name_ar,sort_order,is_active')
+        .order('sort_order');
+    return _maps(rows);
+  }
+
+  Future<List<Map<String, dynamic>>> menuItems() async {
+    if (isDemo) return _copyRows(_demoMenuItems);
+    final rows = await _client
+        .from('menu_items')
+        .select(
+          'id,category_id,name_en,name_ar,description_en,description_ar,price_sar,image_url,is_featured,is_available,allergen_codes,sort_order',
+        )
+        .order('sort_order');
+    return _maps(rows);
+  }
+
+  Future<void> saveMenuItem(Map<String, dynamic> values, {String? id}) async {
+    if (isDemo) {
+      if (id == null) {
+        _demoMenuItems.add({
+          ...values,
+          'id': 'demo_${DateTime.now().microsecondsSinceEpoch}',
+          'sort_order': _demoMenuItems.length,
+        });
+      } else {
+        final index = _demoMenuItems.indexWhere((item) => item['id'] == id);
+        if (index >= 0)
+          _demoMenuItems[index] = {..._demoMenuItems[index], ...values};
+      }
+      return;
+    }
+    if (id == null) {
+      await _client.from('menu_items').insert(values);
+    } else {
+      await _client.from('menu_items').update(values).eq('id', id);
+    }
+  }
+
+  Future<void> setMenuAvailability(String id, bool available) async {
+    if (isDemo) {
+      final index = _demoMenuItems.indexWhere((item) => item['id'] == id);
+      if (index >= 0) _demoMenuItems[index]['is_available'] = available;
+      return;
+    }
+    await _client
+        .from('menu_items')
+        .update({'is_available': available}).eq('id', id);
+  }
+
+  Future<List<Map<String, dynamic>>> optionGroups(String itemId) async {
+    if (isDemo) return _copyRows(_demoOptionGroups[itemId] ?? const []);
+    final rows = await _client
+        .from('option_groups')
+        .select(
+          'id,name_en,name_ar,selection_type,min_selections,max_selections,is_required,is_active,sort_order,option_choices(id,label_en,label_ar,price_delta_sar,is_available,sort_order)',
+        )
+        .eq('item_id', itemId)
+        .order('sort_order');
+    return _maps(rows);
+  }
+
+  Future<void> addOptionGroup(
+      String itemId, Map<String, dynamic> values) async {
+    if (isDemo) {
+      final groups = _demoOptionGroups.putIfAbsent(itemId, () => []);
+      groups.add({
+        ...values,
+        'id': 'demo_group_${DateTime.now().microsecondsSinceEpoch}',
+        'item_id': itemId,
+        'is_active': true,
+        'sort_order': groups.length,
+        'option_choices': <Map<String, dynamic>>[],
+      });
+      return;
+    }
+    await _client.from('option_groups').insert({...values, 'item_id': itemId});
+  }
+
+  Future<void> addOptionChoice(
+    String groupId,
+    Map<String, dynamic> values,
+  ) async {
+    if (isDemo) {
+      for (final groups in _demoOptionGroups.values) {
+        final index = groups.indexWhere((group) => group['id'] == groupId);
+        if (index >= 0) {
+          final choices = (groups[index]['option_choices'] as List)
+              .cast<Map<String, dynamic>>();
+          choices.add({
+            ...values,
+            'id': 'demo_choice_${DateTime.now().microsecondsSinceEpoch}',
+            'group_id': groupId,
+            'is_available': true,
+            'sort_order': choices.length,
+          });
+          return;
+        }
+      }
+      return;
+    }
+    await _client
+        .from('option_choices')
+        .insert({...values, 'group_id': groupId});
+  }
+
+  Future<List<Map<String, dynamic>>> branches() async {
+    if (isDemo) return _copyRows(_demoBranches);
+    final rows = await _client
+        .from('branches')
+        .select(
+          'id,name_en,name_ar,address_en,address_ar,phone,whatsapp_number,map_query,opening_hours_en,opening_hours_ar,is_active',
+        )
+        .order('name_en');
+    return _maps(rows);
+  }
+
+  Future<void> updateBranch(String id, Map<String, dynamic> values) async {
+    if (isDemo) {
+      final index = _demoBranches.indexWhere((branch) => branch['id'] == id);
+      if (index >= 0)
+        _demoBranches[index] = {..._demoBranches[index], ...values};
+      return;
+    }
+    await _client.from('branches').update(values).eq('id', id);
+  }
+
+  static List<Map<String, dynamic>> _copyRows(
+          List<Map<String, dynamic>> rows) =>
+      rows.map((row) => Map<String, dynamic>.from(row)).toList();
+
+  static List<Map<String, dynamic>> _maps(dynamic rows) => (rows as List)
+      .map((row) => Map<String, dynamic>.from(row as Map))
+      .toList();
+}

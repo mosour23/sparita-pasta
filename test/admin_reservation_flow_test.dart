@@ -1,0 +1,79 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:restaurant_ordering_app/data/admin_repository.dart';
+import 'package:restaurant_ordering_app/main.dart';
+import 'package:restaurant_ordering_app/screens/home_screen.dart';
+import 'package:restaurant_ordering_app/screens/reservation_screen.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('customer reservation appears in Admin and can be confirmed',
+      (tester) async {
+    await tester.pumpWidget(const RestaurantApp());
+    await tester.pumpAndSettle();
+
+    final homeContext = tester.element(find.byType(HomeScreen));
+    Navigator.of(homeContext).pushNamed('/reservation');
+    await tester.pumpAndSettle();
+    expect(find.byType(ReservationScreen), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('Family Section (Privacy)'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Family Section (Privacy)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm Reservation'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reservation saved'), findsOneWidget);
+    final saved = (await AdminRepository.demo().reservations()).first;
+    expect(saved.guests, 2);
+    expect(saved.isFamilySection, isTrue);
+    expect(saved.status, 'Pending');
+
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    Navigator.of(homeContext).pop();
+    await tester.pumpAndSettle();
+    Navigator.of(homeContext).pushNamed('/admin');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Reservations'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Family Section'), findsOneWidget);
+    expect(find.textContaining('2 guests'), findsOneWidget);
+    expect(find.text('Pending'), findsOneWidget);
+
+    await tester.tap(find.text('Pending'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmed').last);
+    await tester.pumpAndSettle();
+
+    final updated = (await AdminRepository.demo().reservations())
+        .firstWhere((reservation) => reservation.id == saved.id);
+    expect(updated.status, 'Confirmed');
+
+    final reservationCard = find
+        .ancestor(
+          of: find.textContaining('2 guests'),
+          matching: find.byType(Card),
+        )
+        .first;
+    final reservationStatus = find.descendant(
+      of: reservationCard,
+      matching: find.byType(DropdownButton<String>),
+    );
+    expect(
+      tester.widget<DropdownButton<String>>(reservationStatus).value,
+      'Confirmed',
+    );
+  });
+}
