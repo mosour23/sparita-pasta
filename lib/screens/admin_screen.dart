@@ -11,6 +11,14 @@ import '../utils/saudi_formatters.dart';
 import '../models/reservation.dart';
 import '../widgets/food_item_image.dart';
 
+void _disposeAfterDialog(Iterable<TextEditingController> controllers) {
+  Future<void>.delayed(const Duration(milliseconds: 500), () {
+    for (final controller in controllers) {
+      controller.dispose();
+    }
+  });
+}
+
 class AdminScreen extends StatefulWidget {
   const AdminScreen({super.key});
 
@@ -1279,8 +1287,7 @@ class _ItemOptionsDialogState extends State<_ItemOptionsDialog> {
                 ],
               )),
     );
-    nameEn.dispose();
-    nameAr.dispose();
+    _disposeAfterDialog([nameEn, nameAr]);
     if (result == null || (result['name_en'] as String).isEmpty) return;
     try {
       await widget.repository
@@ -1329,9 +1336,7 @@ class _ItemOptionsDialogState extends State<_ItemOptionsDialog> {
         ],
       ),
     );
-    en.dispose();
-    ar.dispose();
-    price.dispose();
+    _disposeAfterDialog([en, ar, price]);
     if (values == null || (values['label_en'] as String).isEmpty) return;
     try {
       await widget.repository.addOptionChoice(groupId, values);
@@ -1484,9 +1489,7 @@ class _BranchesTabState extends State<_BranchesTab> {
                 ],
               )),
     );
-    for (final controller in fields.values) {
-      controller.dispose();
-    }
+    _disposeAfterDialog(fields.values);
     if (values == null) return;
     if (!mounted) return;
     final branchProvider = context.read<BranchProvider>();

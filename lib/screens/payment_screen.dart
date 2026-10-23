@@ -200,12 +200,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                 keyboardType: TextInputType.number,
                                 autofillHints: const [],
                                 enableSuggestions: false,
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.allow(
-                                    RegExp(r'[0-9/]'),
-                                  ),
-                                  LengthLimitingTextInputFormatter(5),
-                                ],
+                                inputFormatters: const [_ExpiryDateFormatter()],
                                 validator: _validateExpiry,
                                 decoration: const InputDecoration(
                                   labelText: 'Expiry Date (MM/YY)',
@@ -282,6 +277,26 @@ class _PaymentScreenState extends State<PaymentScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ExpiryDateFormatter extends TextInputFormatter {
+  const _ExpiryDateFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    final limited = digits.length > 4 ? digits.substring(0, 4) : digits;
+    final text = limited.length > 2
+        ? '${limited.substring(0, 2)}/${limited.substring(2)}'
+        : limited;
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
     );
   }
 }

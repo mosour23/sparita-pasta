@@ -37,6 +37,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final bool compactBar = MediaQuery.sizeOf(context).width < 420;
     final catalog = context.watch<CatalogProvider>();
     final List<CategoryModel> categories = catalog.categories;
     final List<FoodItemModel> allItems = catalog.items;
@@ -64,13 +65,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: AppColors.primary,
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                context.l10n.text('Sparita Pasta'),
-                overflow: TextOverflow.ellipsis,
+            if (!compactBar) ...[
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  context.l10n.text('Sparita Pasta'),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
+            ],
           ],
         ),
         actions: [
@@ -87,7 +90,6 @@ class _HomeScreenState extends State<HomeScreen> {
             tooltip: 'Restaurant admin',
             icon: const Icon(Icons.admin_panel_settings_outlined),
           ),
-          _NotificationButton(onTap: () {}),
           const SizedBox(width: 16),
         ],
       ),
@@ -310,32 +312,6 @@ class _SearchField extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _NotificationButton extends StatelessWidget {
-  final VoidCallback onTap;
-  const _NotificationButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.cardSurface,
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(11),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.subtle.withOpacity(0.35)),
-          ),
-          child: const Icon(Icons.notifications_none_rounded,
-              color: AppColors.secondary, size: 22),
         ),
       ),
     );

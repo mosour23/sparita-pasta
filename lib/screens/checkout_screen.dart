@@ -324,6 +324,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 const SizedBox(height: 10),
                 TextFormField(
                   controller: _customerNameController,
+                  autofillHints: const [],
                   textCapitalization: TextCapitalization.words,
                   validator: (value) => _required(context, value),
                   decoration: InputDecoration(
@@ -334,6 +335,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _customerPhoneController,
+                  autofillHints: const [],
                   keyboardType: TextInputType.phone,
                   validator: (value) => _required(context, value),
                   decoration: InputDecoration(
@@ -347,6 +349,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   const SizedBox(height: 10),
                   TextFormField(
                     controller: _deliveryAddressController,
+                    autofillHints: const [],
                     textCapitalization: TextCapitalization.sentences,
                     validator: (value) => _required(context, value),
                     decoration: InputDecoration(
@@ -357,6 +360,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _deliveryAreaController,
+                    autofillHints: const [],
                     textCapitalization: TextCapitalization.words,
                     validator: (value) => _required(context, value),
                     decoration: InputDecoration(

@@ -1,6 +1,6 @@
 # Sparita Pasta Ordering App — Project Report
 
-**Report date:** 16 October 2026
+**Report date:** 24 October 2026
 **Project type:** Flutter customer ordering prototype with an admin interface  
 **Current preview:** [Open the local admin preview](http://127.0.0.1:8768/#/admin)
 
@@ -14,7 +14,7 @@ The app has two data modes:
 - The demo offers Cash on Delivery, Visa / Mastercard, Google Pay, and Apple Pay choices. These choices only demonstrate the flow; no real payment is processed and card details are not saved.
 - **Supabase-connected:** Uses Supabase Auth and Postgres for the catalog, branch data, and staff/admin access. This mode is implemented in the code but is **not connected to a restaurant-owned Supabase project yet**.
 
-The local Flutter web release build was compiled and opened in the browser. The current app is suitable for a demo, but it is not ready to accept live orders or payments. An Android release build and emulator/device run have not been verified.
+The local Flutter web release build was compiled and opened in the browser. An x64 Android release APK was also installed and launched in the Pixel_7 emulator; its Home screen rendered successfully. The current app is suitable for a demo, but it is not ready to accept live orders or payments.
 
 ## What customers can do
 
@@ -115,6 +115,8 @@ There is no connected customer account/loyalty service yet. Cart and sample loya
 
 14. Elevated the Home, cart, checkout, reservation, and Admin experience with consistent card styling, softer shadows, responsive content widths, polished empty and success states, page transitions, and tap feedback. The reservation screen saves session-only requests for Admin status management.
 
+15. Fixed phone demo issues found in the code review: card expiry now auto-inserts `/` from a numeric keypad, the Home AppBar hides its brand text on narrow screens and no longer shows a no-op notification button, admin dialog controllers are disposed after the closing transition, and checkout contact fields disable personal-data autofill.
+
 ## Important files
 
 - `lib/main.dart` — app initialization, providers, localization, and routes.
@@ -145,7 +147,7 @@ There is no connected customer account/loyalty service yet. Cart and sample loya
 - The local release preview is served at `http://127.0.0.1:8768/`. This is a localhost preview on this computer, not a public website.
 - The JDK path was set to Android Studio’s bundled JBR. The SDK licenses were accepted when `sdkmanager.bat --licenses` was run through `cmd.exe`, but the last Flutter Doctor output still showed Flutter receiving “Access is denied” when it tried to launch `sdkmanager.bat` itself.
 - The last supplied Flutter Doctor output listed Windows, Chrome, and Edge, but no connected Android phone or emulator. It also showed a Visual Studio C++ workload warning, which affects Windows desktop builds rather than the web preview.
-- No Android App Bundle was built or installed on an emulator during this work. Android release readiness remains unverified.
+- Built the x64 Android release APK at `build/app/outputs/apk/release/app-release.apk`, installed it on the Pixel_7 x86_64 Android 37 emulator, and launched it. The app reached its Home screen and displayed bundled menu images. This confirms a local emulator launch; store signing, a Play App Bundle, and end-to-end interaction checks remain outstanding.
 - No iOS/App Store build was produced or tested.
 
 ## What remains before a public launch
@@ -168,8 +170,8 @@ There is no connected customer account/loyalty service yet. Cart and sample loya
 7. Confirm all menu data, translations, imagery, allergens, option prices, branch addresses/hours, and phone/WhatsApp/map links with the restaurant owner.
 8. Resolve the Android SDK license-tool issue, start an Android emulator or connect a device, and build/install/test the release app. Configure signing and store assets before uploading to Play.
 9. For an iOS release, build and test on macOS and configure Apple signing/provisioning separately.
-10. Connect or remove the placeholder notification button; add customer-facing privacy/support information appropriate to the final data collection and order flow.
+10. Add customer-facing privacy/support information appropriate to the final data collection and order flow; add notifications only if the owner wants that feature.
 
 ## Bottom line
 
-One store app can serve both customers and the restaurant team. Customers use the ordering screens; the owner/staff open **Profile → Restaurant admin** and sign in to the same app. The role-aware admin UI and database foundation exist, but the Supabase project, live order submission, payment integration, production demo-mode safeguard, and Android release verification are still needed before accepting real orders.
+One store app can serve both customers and the restaurant team. Customers use the ordering screens; the owner/staff open **Profile → Restaurant admin** and sign in to the same app. The role-aware admin UI and database foundation exist, but the Supabase project, live order submission, payment integration, production demo-mode safeguard, store signing, and Play App Bundle are still needed before accepting real orders.
