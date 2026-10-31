@@ -107,7 +107,6 @@ There is no connected customer account/loyalty service yet. Cart and sample loya
 7. Added the Supabase admin schema, role checks, row-level security policies, and setup documentation.
 8. Added the admin login/dashboard flow for connected mode and a no-credentials local admin preview for owner review.
 9. Built and ran the Flutter web release locally; verified the preview, menu images, and branch tab in the browser.
-10. Synced the changed admin source files into the VS Code project at `C:\Users\sourm\OneDrive\Desktop\restaurant_app`.
 11. Implemented the end-to-end local demo order flow from customer checkout to Admin Orders, including in-memory order/status sync, Cash on Delivery, and a scrollable payment screen with Visa / Mastercard, Google Pay, and Apple Pay demo options. No real payment is processed or card data retained.
 12. Expanded the local demo catalog with Appetizers, Snacks, and Sauces samples; added live search results, popular-item suggestions, and a clear empty state; and added a prominent loyalty balance plus the DEMO10 coupon with discount details saved to local demo orders.
 
