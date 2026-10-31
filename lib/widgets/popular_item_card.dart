@@ -68,23 +68,30 @@ class PopularItemCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 8),
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         if (item.rating > 0) ...[
-                          const Icon(Icons.star_rounded,
-                              size: 16, color: AppColors.primary),
-                          const SizedBox(width: 2),
-                          Text(
-                            item.rating.toStringAsFixed(1),
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
-                            ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.star_rounded,
+                                  size: 16, color: AppColors.primary),
+                              const SizedBox(width: 2),
+                              Text(
+                                item.rating.toStringAsFixed(1),
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                         if (item.isFeatured) ...[
-                          const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 7, vertical: 2),
@@ -104,34 +111,49 @@ class PopularItemCard extends StatelessWidget {
                             ),
                           ),
                         ],
-                        const Spacer(),
-                        Text(
-                          SaudiFormatters.formatSar(
-                            item.price,
-                            arabic: !englishOnly && context.l10n.isArabic,
-                          ),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.secondary,
-                          ),
-                        ),
                       ],
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              Material(
-                color: AppColors.primary,
-                shape: const CircleBorder(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () => showFoodItemOptionsSheet(context, item),
-                  child: const Padding(
-                    padding: EdgeInsets.all(7),
-                    child:
-                        Icon(Icons.add_rounded, color: Colors.white, size: 20),
-                  ),
+              SizedBox(
+                width: 82,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    SizedBox(
+                      width: 82,
+                      child: Text(
+                        SaudiFormatters.formatSar(
+                          item.price,
+                          arabic: !englishOnly && context.l10n.isArabic,
+                        ),
+                        textAlign: TextAlign.end,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.secondary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Material(
+                      color: AppColors.primary,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => showFoodItemOptionsSheet(context, item),
+                        child: const Padding(
+                          padding: EdgeInsets.all(7),
+                          child: Icon(Icons.add_rounded,
+                              color: Colors.white, size: 20),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -885,15 +888,37 @@ class _MenuTabState extends State<_MenuTab> {
   Future<void> _edit({Map<String, dynamic>? item}) async {
     final values = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (_) => _MenuItemDialog(item: item, categories: _categories),
+      builder: (_) => _MenuItemDialog(
+        item: item,
+        categories: _categories,
+        isDemo: widget.repository.isDemo,
+      ),
     );
     if (values == null) return;
     if (!mounted) return;
+    final selectedImageBytes =
+        values.remove('_selected_image_bytes') as Uint8List?;
+    if (selectedImageBytes != null) {
+      if (widget.repository.isDemo) {
+        values['_image_bytes'] = selectedImageBytes;
+      } else {
+        values['image_url'] = item?['image_url'];
+      }
+    }
     final catalog = context.read<CatalogProvider>();
     try {
       await widget.repository.saveMenuItem(values, id: item?['id'] as String?);
       await catalog.load();
       await _load();
+      if (selectedImageBytes != null && !widget.repository.isDemo && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'The menu item was saved, but gallery images need Supabase Storage before they can be shared with customers.',
+            ),
+          ),
+        );
+      }
     } catch (error) {
       if (mounted) _showError(context, error);
     }
@@ -952,8 +977,10 @@ class _MenuTabState extends State<_MenuTab> {
                       final available = item['is_available'] == true;
                       return Card(
                         child: ListTile(
-                          leading:
-                              _MenuThumb(url: item['image_url'] as String?),
+                          leading: _MenuThumb(
+                            url: item['image_url'] as String?,
+                            bytes: item['_image_bytes'] as Uint8List?,
+                          ),
                           title: Text(name),
                           subtitle: Text(
                               '${category == null ? '' : _localized(category, 'name', ar)} · ${SaudiFormatters.formatSarSigned((item['price_sar'] as num?)?.toDouble() ?? 0, arabic: ar)}'),
@@ -1028,11 +1055,18 @@ Map<String, dynamic>? _categoryById(
 }
 
 class _MenuThumb extends StatelessWidget {
-  const _MenuThumb({required this.url});
+  const _MenuThumb({required this.url, this.bytes});
   final String? url;
+  final Uint8List? bytes;
 
   @override
   Widget build(BuildContext context) {
+    if (bytes != null && bytes!.isNotEmpty) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Image.memory(bytes!, width: 52, height: 52, fit: BoxFit.cover),
+      );
+    }
     if (url == null || url!.isEmpty)
       return const CircleAvatar(child: Icon(Icons.restaurant_rounded));
     return ClipRRect(
@@ -1049,15 +1083,21 @@ class _MenuThumb extends StatelessWidget {
 }
 
 class _MenuItemDialog extends StatefulWidget {
-  const _MenuItemDialog({required this.item, required this.categories});
+  const _MenuItemDialog({
+    required this.item,
+    required this.categories,
+    required this.isDemo,
+  });
   final Map<String, dynamic>? item;
   final List<Map<String, dynamic>> categories;
+  final bool isDemo;
 
   @override
   State<_MenuItemDialog> createState() => _MenuItemDialogState();
 }
 
 class _MenuItemDialogState extends State<_MenuItemDialog> {
+  final ImagePicker _imagePicker = ImagePicker();
   late final _nameEn =
       TextEditingController(text: widget.item?['name_en']?.toString());
   late final _nameAr =
@@ -1068,10 +1108,10 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
       TextEditingController(text: widget.item?['description_ar']?.toString());
   late final _price =
       TextEditingController(text: widget.item?['price_sar']?.toString());
-  late final _image =
-      TextEditingController(text: widget.item?['image_url']?.toString());
   late final _allergens = TextEditingController(
       text: (widget.item?['allergen_codes'] as List?)?.join(', '));
+  String? _existingImageUrl;
+  Uint8List? _selectedImageBytes;
   String? _categoryId;
   bool _available = true;
   bool _featured = false;
@@ -1082,6 +1122,111 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
     _categoryId = widget.item?['category_id'] as String?;
     _available = widget.item?['is_available'] as bool? ?? true;
     _featured = widget.item?['is_featured'] as bool? ?? false;
+    _existingImageUrl = widget.item?['image_url']?.toString();
+    _selectedImageBytes = widget.item?['_image_bytes'] as Uint8List?;
+  }
+
+  Future<void> _pickImage() async {
+    try {
+      final selected = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      if (selected == null) return;
+      final bytes = await selected.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _selectedImageBytes = bytes;
+        _existingImageUrl = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open the photo library.')),
+      );
+    }
+  }
+
+  Widget _imagePickerTile() {
+    final imageUrl = _existingImageUrl;
+    final imageBytes = _selectedImageBytes;
+    final isBundledAsset = imageUrl?.startsWith('assets/') ?? false;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: _pickImage,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: 76,
+                    height: 76,
+                    child: imageBytes != null && imageBytes.isNotEmpty
+                        ? Image.memory(imageBytes, fit: BoxFit.cover)
+                        : imageUrl?.isNotEmpty == true
+                            ? FoodItemImage(
+                                assetPath: isBundledAsset ? imageUrl! : '',
+                                networkUrl: isBundledAsset ? null : imageUrl,
+                                width: 76,
+                                height: 76,
+                                fit: BoxFit.cover,
+                              )
+                            : Container(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primaryContainer,
+                                child: Icon(
+                                  Icons.add_photo_alternate_outlined,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onPrimaryContainer,
+                                ),
+                              ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        imageBytes != null ? 'Image selected' : 'Menu image',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        imageBytes != null
+                            ? 'Tap to choose a different image.'
+                            : 'Tap to choose a photo from your gallery.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      if (!widget.isDemo) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Gallery photos need Supabase Storage to be shared with customers.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(Icons.photo_library_outlined),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -1092,7 +1237,6 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
       _descriptionEn,
       _descriptionAr,
       _price,
-      _image,
       _allergens
     ]) {
       c.dispose();
@@ -1138,8 +1282,7 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
               _formField(_price, 'Price (SAR)', 'السعر (ريال)',
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true)),
-              _formField(_image, 'Image URL or asset path',
-                  'رابط الصورة أو مسار الملف'),
+              _imagePickerTile(),
               _formField(_allergens, 'Allergens (comma separated)',
                   'مسببات الحساسية (افصل بفواصل)'),
               SwitchListTile(
@@ -1171,8 +1314,8 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
               'description_en': _descriptionEn.text.trim(),
               'description_ar': _descriptionAr.text.trim(),
               'price_sar': parsedPrice,
-              'image_url':
-                  _image.text.trim().isEmpty ? null : _image.text.trim(),
+              'image_url': _existingImageUrl,
+              '_selected_image_bytes': _selectedImageBytes,
               'allergen_codes': _allergens.text
                   .split(',')
                   .map((v) => v.trim())

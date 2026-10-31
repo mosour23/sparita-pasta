@@ -30,6 +30,16 @@ class _PaymentScreenState extends State<PaymentScreen> {
   bool _isSubmitting = false;
   String _selectedPaymentMethod = 'Visa / Mastercard';
 
+  @override
+  void initState() {
+    super.initState();
+    final checkoutMethod = widget.order['payment_method']?.toString();
+    if (const {'Visa / Mastercard', 'Apple Pay', 'Google Pay'}
+        .contains(checkoutMethod)) {
+      _selectedPaymentMethod = checkoutMethod!;
+    }
+  }
+
   double get _total => (widget.order['total_sar'] as num?)?.toDouble() ?? 0;
   bool get _isCardPayment => _selectedPaymentMethod == 'Visa / Mastercard';
 

@@ -162,7 +162,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             })
         .toList();
 
-    if (_paymentMethod == 'Visa / Mastercard') {
+    if (const {
+      'Visa / Mastercard',
+      'Apple Pay',
+      'Google Pay',
+    }.contains(_paymentMethod)) {
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
           builder: (_) => PaymentScreen(order: order, items: orderItems),
@@ -410,17 +414,43 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     if (value != null) setState(() => _paymentMethod = value);
                   },
                 ),
-                RadioListTile<String>(
-                  contentPadding: EdgeInsets.zero,
-                  value: 'Visa / Mastercard',
-                  groupValue: _paymentMethod,
-                  title: const Text('Visa / Mastercard'),
-                  onChanged: (value) {
-                    if (value != null) setState(() => _paymentMethod = value);
-                  },
+                const SizedBox(height: 8),
+                Text(
+                  'Online payment demo',
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
-                const Text(
-                  'Demo only. Card payments are not processed in this app.',
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _OnlinePaymentButton(
+                      label: 'Visa / Mastercard',
+                      icon: Icons.credit_card_rounded,
+                      selected: _paymentMethod == 'Visa / Mastercard',
+                      onPressed: () => setState(
+                          () => _paymentMethod = 'Visa / Mastercard'),
+                    ),
+                    _OnlinePaymentButton(
+                      label: 'Apple Pay',
+                      icon: Icons.phone_iphone_rounded,
+                      selected: _paymentMethod == 'Apple Pay',
+                      onPressed: () =>
+                          setState(() => _paymentMethod = 'Apple Pay'),
+                    ),
+                    _OnlinePaymentButton(
+                      label: 'Google Pay',
+                      icon: Icons.account_balance_wallet_outlined,
+                      selected: _paymentMethod == 'Google Pay',
+                      onPressed: () =>
+                          setState(() => _paymentMethod = 'Google Pay'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Demo only. No real payment is processed.',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 24),
                 Card(
@@ -656,6 +686,39 @@ class _ChoiceCard extends StatelessWidget {
             groupValue: selected,
             onChanged: (_) => onTap(),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OnlinePaymentButton extends StatelessWidget {
+  const _OnlinePaymentButton({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon),
+      label: Text(label),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 48),
+        foregroundColor: selected ? colors.primary : null,
+        backgroundColor:
+            selected ? colors.primary.withValues(alpha: 0.08) : null,
+        side: BorderSide(
+          color: selected ? colors.primary : colors.outlineVariant,
         ),
       ),
     );

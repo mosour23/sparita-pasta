@@ -116,6 +116,7 @@ There is no connected customer account/loyalty service yet. Cart and sample loya
 14. Elevated the Home, cart, checkout, reservation, and Admin experience with consistent card styling, softer shadows, responsive content widths, polished empty and success states, page transitions, and tap feedback. The reservation screen saves session-only requests for Admin status management.
 
 15. Fixed phone demo issues found in the code review: card expiry now auto-inserts `/` from a numeric keypad, the Home AppBar hides its brand text on narrow screens and no longer shows a no-op notification button, admin dialog controllers are disposed after the closing transition, and checkout contact fields disable personal-data autofill.
+16. Fixed narrow dish-row overflow with a bounded price and add-button column, replaced the profile's Instagram and Snapchat icons with Font Awesome icons, added gallery image selection and thumbnails to Admin menu editing, and added Apple Pay and Google Pay demo choices to Checkout that open the existing Payment screen. The date, time, guest-count, and Family Section reservation form was already present in this local copy.
 
 ## Important files
 

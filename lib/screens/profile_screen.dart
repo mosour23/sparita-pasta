@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
@@ -125,7 +126,7 @@ class ProfileScreen extends StatelessWidget {
                   context,
                   Uri.https('instagram.com', '/sparita_pasta/'),
                 ),
-                icon: const Icon(Icons.camera_alt_outlined),
+                icon: const FaIcon(FontAwesomeIcons.instagram),
                 label: Text(context.l10n.text('Instagram')),
               ),
               OutlinedButton.icon(
@@ -133,7 +134,7 @@ class ProfileScreen extends StatelessWidget {
                   context,
                   Uri.https('snapchat.com', '/t/yRqUpvRM'),
                 ),
-                icon: const Icon(Icons.chat_bubble_outline_rounded),
+                icon: const FaIcon(FontAwesomeIcons.snapchat),
                 label: Text(context.l10n.text('Snapchat')),
               ),
             ],
