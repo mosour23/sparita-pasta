@@ -47,13 +47,16 @@ class _SearchScreenState extends State<SearchScreen> {
             ].join(' ').toLowerCase();
             return searchableText.contains(normalizedQuery);
           }).toList();
-    final featuredItems =
-        items.where((item) => item.isFeatured).take(5).toList();
-    final popularItems =
-        featuredItems.isNotEmpty ? featuredItems : items.take(5).toList();
+    final featuredItems = items
+        .where((item) => item.isFeatured)
+        .take(5)
+        .toList();
+    final popularItems = featuredItems.isNotEmpty
+        ? featuredItems
+        : items.take(5).toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Search dishes')),
+      appBar: AppBar(title: Text(context.l10n.text('Search dishes'))),
       body: Column(
         children: [
           Padding(
@@ -63,7 +66,7 @@ class _SearchScreenState extends State<SearchScreen> {
               autofocus: true,
               onChanged: _search,
               decoration: InputDecoration(
-                hintText: 'Search by dish name',
+                hintText: context.l10n.text('Search by dish name'),
                 prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: _controller.text.isEmpty
                     ? null
@@ -86,78 +89,82 @@ class _SearchScreenState extends State<SearchScreen> {
           Expanded(
             child: normalizedQuery.isEmpty
                 ? popularItems.isEmpty
-                    ? const Center(
-                        child: Text(
-                          'Popular items will appear here when the menu is available.',
-                          textAlign: TextAlign.center,
-                        ),
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                        itemCount: popularItems.length + 1,
-                        separatorBuilder: (_, __) => const SizedBox(height: 12),
-                        itemBuilder: (context, index) {
-                          if (index == 0) {
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 4),
-                              child: Text(
-                                'Popular Items',
-                                style: Theme.of(context).textTheme.titleLarge,
-                              ),
-                            );
-                          }
-                          return PopularItemCard(
-                            item: popularItems[index - 1],
-                            englishOnly: true,
-                          );
-                        },
-                      )
-                : results.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(32),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 76,
-                                height: 76,
-                                decoration: BoxDecoration(
-                                  color:
-                                      AppColors.primary.withValues(alpha: 0.1),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.search_off_rounded,
-                                  color: AppColors.primary,
-                                  size: 36,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                'No dishes found',
-                                style: Theme.of(context).textTheme.titleLarge,
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'Try another dish name or check your spelling.',
-                                style: Theme.of(context).textTheme.bodyMedium,
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
+                      ? Center(
+                          child: Text(
+                            context.l10n.text(
+                              'Popular items will appear here when the menu is available.',
+                            ),
+                            textAlign: TextAlign.center,
                           ),
-                        ),
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                        itemCount: results.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 12),
-                        itemBuilder: (context, index) => PopularItemCard(
-                          item: results[index],
-                          englishOnly: true,
-                        ),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                          itemCount: popularItems.length + 1,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 12),
+                          itemBuilder: (context, index) {
+                            if (index == 0) {
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: Text(
+                                  context.l10n.text('Popular Items'),
+                                  style: Theme.of(context).textTheme.titleLarge,
+                                ),
+                              );
+                            }
+                            return PopularItemCard(
+                              item: popularItems[index - 1],
+                              englishOnly: false,
+                            );
+                          },
+                        )
+                : results.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 76,
+                            height: 76,
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.search_off_rounded,
+                              color: AppColors.primary,
+                              size: 36,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            context.l10n.text('No dishes found'),
+                            style: Theme.of(context).textTheme.titleLarge,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            context.l10n.text(
+                              'Try another dish name or check your spelling.',
+                            ),
+                            style: Theme.of(context).textTheme.bodyMedium,
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
                       ),
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                    itemCount: results.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) => PopularItemCard(
+                      item: results[index],
+                      englishOnly: false,
+                    ),
+                  ),
           ),
         ],
       ),

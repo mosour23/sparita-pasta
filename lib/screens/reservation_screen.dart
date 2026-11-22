@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
 import '../data/admin_repository.dart';
 import '../models/reservation.dart';
@@ -17,70 +18,48 @@ class _ReservationScreenState extends State<ReservationScreen> {
   int _guestCount = 2;
   bool _familySection = false;
 
-  static const List<String> _monthNames = [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December',
-  ];
+  String _formatDate(BuildContext context, DateTime date) =>
+      MaterialLocalizations.of(context).formatMediumDate(date);
 
-  String _formatDate(DateTime date) =>
-      '${_monthNames[date.month - 1]} ${date.day}, ${date.year}';
-
-  String _formatTime(TimeOfDay time) {
-    final hour = time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod;
-    final minute = time.minute.toString().padLeft(2, '0');
-    final period = time.period == DayPeriod.am ? 'AM' : 'PM';
-    return '$hour:$minute $period';
-  }
+  String _formatTime(BuildContext context, TimeOfDay time) =>
+      MaterialLocalizations.of(context).formatTimeOfDay(time);
 
   Future<void> _chooseDate() async {
+    final l10n = context.l10n;
     final today = DateUtils.dateOnly(DateTime.now());
     final selected = await showDatePicker(
       context: context,
       initialDate: _selectedDate,
       firstDate: today,
       lastDate: today.add(const Duration(days: 365)),
-      locale: const Locale('en', 'US'),
-      helpText: 'SELECT RESERVATION DATE',
-      cancelText: 'Cancel',
-      confirmText: 'Select',
+      helpText: l10n.text('SELECT RESERVATION DATE'),
+      cancelText: l10n.text('Cancel'),
+      confirmText: l10n.text('Select'),
     );
     if (!mounted || selected == null) return;
     setState(() => _selectedDate = selected);
   }
 
   Future<void> _chooseTime() async {
+    final l10n = context.l10n;
     final selected = await showTimePicker(
       context: context,
       initialTime: _selectedTime,
-      helpText: 'SELECT RESERVATION TIME',
-      cancelText: 'Cancel',
-      confirmText: 'Select',
-      builder: (context, child) => Localizations.override(
-        context: context,
-        locale: const Locale('en', 'US'),
-        child: child,
-      ),
+      helpText: l10n.text('SELECT RESERVATION TIME'),
+      cancelText: l10n.text('Cancel'),
+      confirmText: l10n.text('Select'),
     );
     if (!mounted || selected == null) return;
     setState(() => _selectedTime = selected);
   }
 
   Future<void> _confirmReservation() async {
+    final l10n = context.l10n;
     final createdAt = DateTime.now();
     final reservation = Reservation(
       id: 'demo_res_${createdAt.microsecondsSinceEpoch}',
       date: _selectedDate,
-      time: _formatTime(_selectedTime),
+      time: _formatTime(context, _selectedTime),
       guests: _guestCount,
       isFamilySection: _familySection,
     );
@@ -90,16 +69,30 @@ class _ReservationScreenState extends State<ReservationScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content:
-              Text('Unable to save this demo reservation. Please try again.'),
+        SnackBar(
+          content: Text(
+            l10n.text(
+              'Unable to save this demo reservation. Please try again.',
+            ),
+          ),
         ),
       );
       return;
     }
     if (!mounted) return;
 
-    final familyStatus = _familySection ? 'Requested' : 'Not requested';
+    final familyStatus = l10n.text(
+      _familySection ? 'Requested' : 'Not requested',
+    );
+    final reservationSavedMessage = l10n.isArabic
+        ? 'التاريخ: ${_formatDate(context, _selectedDate)}\n'
+              'الوقت: ${_formatTime(context, _selectedTime)}\n'
+              'عدد الضيوف: $_guestCount\n'
+              'قسم العائلات (خصوصية): $familyStatus'
+        : 'Date: ${_formatDate(context, _selectedDate)}\n'
+              'Time: ${_formatTime(context, _selectedTime)}\n'
+              'Number of Guests: $_guestCount\n'
+              'Family Section (Privacy): $familyStatus';
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -110,22 +103,17 @@ class _ReservationScreenState extends State<ReservationScreen> {
           color: AppColors.primary,
           size: 42,
         ),
-        title: const Text('Reservation saved'),
+        title: Text(l10n.text('Reservation saved')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Date: ${_formatDate(_selectedDate)}'),
-            const SizedBox(height: 6),
-            Text('Time: ${_formatTime(_selectedTime)}'),
-            const SizedBox(height: 6),
-            Text('Number of Guests: $_guestCount'),
-            const SizedBox(height: 6),
-            Text('Family Section (Privacy): $familyStatus'),
+            Text(reservationSavedMessage),
             const SizedBox(height: 16),
             Text(
-              'Saved to Admin > Reservations for this app session. '
-              'This demo request has not been sent to the restaurant.',
+              l10n.text(
+                'Saved to Admin > Reservations for this app session. This demo request has not been sent to the restaurant.',
+              ),
               style: Theme.of(dialogContext).textTheme.bodySmall,
             ),
           ],
@@ -133,7 +121,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
         actions: [
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Done'),
+            child: Text(l10n.text('Done')),
           ),
         ],
       ),
@@ -144,7 +132,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Reserve a Table')),
+      appBar: AppBar(title: Text(context.l10n.text('Reserve a Table'))),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -169,10 +157,8 @@ class _ReservationScreenState extends State<ReservationScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Plan your visit',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleLarge
+                                context.l10n.text('Plan your visit'),
+                                style: Theme.of(context).textTheme.titleLarge
                                     ?.copyWith(
                                       color: Colors.white,
                                       fontWeight: FontWeight.w700,
@@ -180,10 +166,10 @@ class _ReservationScreenState extends State<ReservationScreen> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                'Choose a date, time, and party size.',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium
+                                context.l10n.text(
+                                  'Choose a date, time, and party size.',
+                                ),
+                                style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(color: Colors.white70),
                               ),
                             ],
@@ -195,7 +181,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
                 ),
                 const SizedBox(height: 24),
                 Text(
-                  'Reservation Details',
+                  context.l10n.text('Reservation Details'),
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 10),
@@ -212,11 +198,11 @@ class _ReservationScreenState extends State<ReservationScreen> {
                         color: AppColors.primary,
                       ),
                     ),
-                    title: const Text('Date'),
-                    subtitle: Text(_formatDate(_selectedDate)),
+                    title: Text(context.l10n.text('Date')),
+                    subtitle: Text(_formatDate(context, _selectedDate)),
                     trailing: TextButton(
                       onPressed: _chooseDate,
-                      child: const Text('Change'),
+                      child: Text(context.l10n.text('Change')),
                     ),
                   ),
                 ),
@@ -234,17 +220,17 @@ class _ReservationScreenState extends State<ReservationScreen> {
                         color: AppColors.primary,
                       ),
                     ),
-                    title: const Text('Time'),
-                    subtitle: Text(_formatTime(_selectedTime)),
+                    title: Text(context.l10n.text('Time')),
+                    subtitle: Text(_formatTime(context, _selectedTime)),
                     trailing: TextButton(
                       onPressed: _chooseTime,
-                      child: const Text('Change'),
+                      child: Text(context.l10n.text('Change')),
                     ),
                   ),
                 ),
                 const SizedBox(height: 22),
                 Text(
-                  'Number of Guests',
+                  context.l10n.text('Number of Guests'),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
@@ -257,22 +243,32 @@ class _ReservationScreenState extends State<ReservationScreen> {
                     child: Row(
                       children: [
                         IconButton.filledTonal(
-                          tooltip: 'Remove one guest',
+                          tooltip: context.l10n.text('Remove one guest'),
                           onPressed: _guestCount <= 1
                               ? null
                               : () => setState(() => _guestCount--),
                           icon: const Icon(Icons.remove_rounded),
                         ),
                         const SizedBox(width: 16),
-                        Text(
-                          '$_guestCount',
-                          style: Theme.of(context).textTheme.headlineSmall,
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 240),
+                          transitionBuilder: (child, animation) =>
+                              ScaleTransition(scale: animation, child: child),
+                          child: Text(
+                            '$_guestCount',
+                            key: ValueKey(_guestCount),
+                            style: Theme.of(context).textTheme.headlineSmall,
+                          ),
                         ),
                         const SizedBox(width: 8),
-                        Text(_guestCount == 1 ? 'guest' : 'guests'),
+                        Text(
+                          context.l10n.text(
+                            _guestCount == 1 ? 'guest' : 'guests',
+                          ),
+                        ),
                         const Spacer(),
                         IconButton.filledTonal(
-                          tooltip: 'Add one guest',
+                          tooltip: context.l10n.text('Add one guest'),
                           onPressed: _guestCount >= 12
                               ? null
                               : () => setState(() => _guestCount++),
@@ -296,9 +292,11 @@ class _ReservationScreenState extends State<ReservationScreen> {
                         color: AppColors.primary,
                       ),
                     ),
-                    title: const Text('Family Section (Privacy)'),
-                    subtitle: const Text(
-                      'Request seating in the private family section.',
+                    title: Text(context.l10n.text('Family Section (Privacy)')),
+                    subtitle: Text(
+                      context.l10n.text(
+                        'Request seating in the private family section.',
+                      ),
                     ),
                     value: _familySection,
                     onChanged: (value) =>
@@ -323,7 +321,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
                 child: FilledButton.icon(
                   onPressed: _confirmReservation,
                   icon: const Icon(Icons.event_available_rounded),
-                  label: const Text('Confirm Reservation'),
+                  label: Text(context.l10n.text('Confirm Reservation')),
                 ),
               ),
             ),

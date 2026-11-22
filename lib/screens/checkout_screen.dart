@@ -60,23 +60,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   void _applyPromoCode() {
     final code = _promoCodeController.text.trim().toUpperCase();
+    final l10n = context.l10n;
     setState(() {
       if (code == _demoPromoCode) {
         _appliedPromoCode = _demoPromoCode;
-        _promoStatusMessage = 'DEMO10 applied: SAR 10 off this demo order.';
+        _promoStatusMessage = l10n.text(
+          'DEMO10 applied: SAR 10 off this demo order.',
+        );
       } else {
         _appliedPromoCode = null;
         _promoStatusMessage = code.isEmpty
-            ? 'Enter a promo code first.'
-            : 'Invalid demo code. Try DEMO10.';
+            ? l10n.text('Enter a promo code first.')
+            : l10n.text('Invalid demo code. Try DEMO10.');
       }
     });
   }
 
   double _promoDiscountFor(double subtotal, double rewardDiscount) {
     if (_appliedPromoCode != _demoPromoCode) return 0;
-    final remaining =
-        (subtotal - rewardDiscount).clamp(0.0, subtotal).toDouble();
+    final remaining = (subtotal - rewardDiscount)
+        .clamp(0.0, subtotal)
+        .toDouble();
     return remaining < 10 ? remaining : 10;
   }
 
@@ -88,7 +92,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final branches = context.read<BranchProvider>().branches;
     if (branches.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No active branch is available.')),
+        SnackBar(
+          content: Text(context.l10n.text('No active branch is available.')),
+        ),
       );
       return;
     }
@@ -119,8 +125,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       'fulfillment_type': _deliveryMethod,
       'customer_name': _customerNameController.text.trim(),
       'customer_phone': _customerPhoneController.text.trim(),
-      'delivery_address':
-          deliveryAddress == null ? null : '$deliveryAddress, $deliveryArea',
+      'delivery_address': deliveryAddress == null
+          ? null
+          : '$deliveryAddress, $deliveryArea',
       'delivery_details': <String, dynamic>{
         'method': _deliveryMethod,
         if (deliveryAddress != null) 'address': deliveryAddress,
@@ -147,19 +154,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       'total_sar': total,
     };
     final orderItems = orderedItems
-        .map((line) => <String, dynamic>{
-              'id': '${orderId}_${line.item.id}',
-              'order_id': orderId,
-              'menu_item_id': line.item.id,
-              'item_name_snapshot': line.item.localizedName(false),
-              'quantity': line.quantity,
-              'unit_price_sar': line.unitPrice,
-              'line_total_sar': line.total,
-              'selected_options': line.selectedOptions
-                  .map((option) => line.item.optionLabel(option, false))
-                  .join(', '),
-              'instructions': line.specialInstructions.trim(),
-            })
+        .map(
+          (line) => <String, dynamic>{
+            'id': '${orderId}_${line.item.id}',
+            'order_id': orderId,
+            'menu_item_id': line.item.id,
+            'item_name_snapshot': line.item.localizedName(false),
+            'quantity': line.quantity,
+            'unit_price_sar': line.unitPrice,
+            'line_total_sar': line.total,
+            'selected_options': line.selectedOptions
+                .map((option) => line.item.optionLabel(option, false))
+                .join(', '),
+            'instructions': line.specialInstructions.trim(),
+          },
+        )
         .toList();
 
     if (const {
@@ -176,16 +185,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
 
     try {
-      await completeLocalDemoOrder(
-        context,
-        order: order,
-        items: orderItems,
-      );
+      await completeLocalDemoOrder(context, order: order, items: orderItems);
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Unable to save the demo order. Please try again.'),
+        SnackBar(
+          content: Text(
+            context.l10n.text(
+              'Unable to save the demo order. Please try again.',
+            ),
+          ),
         ),
       );
     }
@@ -222,9 +231,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   child: ListTile(
                     leading: const Icon(Icons.info_outline_rounded),
                     title: Text(context.l10n.text('Demo checkout')),
-                    subtitle: Text(context.l10n.text(
-                      'Demo preview only. Orders are not sent and payments are not taken.',
-                    )),
+                    subtitle: Text(
+                      context.l10n.text(
+                        'Demo preview only. Orders are not sent and payments are not taken.',
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -253,9 +264,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             Expanded(
                               child: Text(
                                 '✨ You have ${loyalty.points} Loyalty Points available to redeem',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleMedium
+                                style: Theme.of(context).textTheme.titleMedium
                                     ?.copyWith(
                                       color: AppColors.secondary,
                                       fontWeight: FontWeight.w800,
@@ -270,7 +279,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         ),
                         const SizedBox(height: 12),
                         OutlinedButton.icon(
-                          onPressed: loyalty.hasRedeemedReward ||
+                          onPressed:
+                              loyalty.hasRedeemedReward ||
                                   loyalty.points <
                                       LoyaltyProvider.pointsPerReward
                               ? null
@@ -291,16 +301,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 const SizedBox(height: 10),
                 _ChoiceCard(
                   title: context.l10n.text('Delivery'),
-                  subtitle:
-                      context.l10n.text('Bring your order to your location'),
+                  subtitle: context.l10n.text(
+                    'Bring your order to your location',
+                  ),
                   icon: Icons.delivery_dining_rounded,
                   selected: _deliveryMethod == 'Delivery',
                   onTap: () => setState(() => _deliveryMethod = 'Delivery'),
                 ),
                 _ChoiceCard(
                   title: context.l10n.text('Personal Pickup'),
-                  subtitle: context.l10n
-                      .text('Collect your order from the restaurant'),
+                  subtitle: context.l10n.text(
+                    'Collect your order from the restaurant',
+                  ),
                   icon: Icons.storefront_rounded,
                   selected: _deliveryMethod == 'Personal Pickup',
                   onTap: () =>
@@ -308,8 +320,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ),
                 _ChoiceCard(
                   title: context.l10n.text('Car Pickup'),
-                  subtitle:
-                      context.l10n.text('We will bring it to your parked car'),
+                  subtitle: context.l10n.text(
+                    'We will bring it to your parked car',
+                  ),
                   icon: Icons.directions_car_rounded,
                   selected: _deliveryMethod == 'Car Pickup',
                   onTap: () => setState(() => _deliveryMethod = 'Car Pickup'),
@@ -341,6 +354,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   controller: _customerPhoneController,
                   autofillHints: const [],
                   keyboardType: TextInputType.phone,
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.left,
                   validator: (value) => _required(context, value),
                   decoration: InputDecoration(
                     labelText: context.l10n.text('Contact phone'),
@@ -377,9 +392,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 _SectionTitle(title: context.l10n.text('Restaurant branch')),
                 const SizedBox(height: 10),
                 if (selectedBranch == null)
-                  Text(context.l10n.isArabic
-                      ? 'لا توجد فروع نشطة.'
-                      : 'There are no active branches.')
+                  Text(
+                    context.l10n.isArabic
+                        ? 'لا توجد فروع نشطة.'
+                        : 'There are no active branches.',
+                  )
                 else ...[
                   DropdownButtonFormField<String>(
                     initialValue: selectedBranch.id,
@@ -391,8 +408,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         .map(
                           (branch) => DropdownMenuItem<String>(
                             value: branch.id,
-                            child: Text(context.l10n.text(
-                                branch.localizedName(context.l10n.isArabic))),
+                            child: Text(
+                              context.l10n.text(
+                                branch.localizedName(context.l10n.isArabic),
+                              ),
+                            ),
                           ),
                         )
                         .toList(),
@@ -404,19 +424,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   _BranchContactPreview(branch: selectedBranch),
                 ],
                 const SizedBox(height: 24),
-                const _SectionTitle(title: 'Payment Method'),
+                _SectionTitle(title: context.l10n.text('Payment Method')),
                 RadioListTile<String>(
                   contentPadding: EdgeInsets.zero,
                   value: 'Cash on Delivery',
                   groupValue: _paymentMethod,
-                  title: const Text('Cash on Delivery'),
+                  title: Text(context.l10n.text('Cash on Delivery')),
                   onChanged: (value) {
                     if (value != null) setState(() => _paymentMethod = value);
                   },
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Online payment demo',
+                  context.l10n.text('Online payment demo'),
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
                 const SizedBox(height: 10),
@@ -428,8 +448,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       label: 'Visa / Mastercard',
                       icon: Icons.credit_card_rounded,
                       selected: _paymentMethod == 'Visa / Mastercard',
-                      onPressed: () => setState(
-                          () => _paymentMethod = 'Visa / Mastercard'),
+                      onPressed: () =>
+                          setState(() => _paymentMethod = 'Visa / Mastercard'),
                     ),
                     _OnlinePaymentButton(
                       label: 'Apple Pay',
@@ -449,7 +469,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Demo only. No real payment is processed.',
+                  context.l10n.text('Demo only. No real payment is processed.'),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 24),
@@ -461,7 +481,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Promo Code / Coupon',
+                          context.l10n.text('Promo Code / Coupon'),
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         const SizedBox(height: 10),
@@ -470,6 +490,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             Expanded(
                               child: TextField(
                                 controller: _promoCodeController,
+                                textDirection: TextDirection.ltr,
+                                textAlign: TextAlign.left,
                                 textCapitalization:
                                     TextCapitalization.characters,
                                 onChanged: (_) {
@@ -481,8 +503,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                     });
                                   }
                                 },
-                                decoration: const InputDecoration(
-                                  hintText: 'Enter code',
+                                decoration: InputDecoration(
+                                  hintText: context.l10n.text('Enter code'),
                                   prefixIcon: Icon(Icons.local_offer_outlined),
                                 ),
                               ),
@@ -490,7 +512,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             const SizedBox(width: 10),
                             FilledButton(
                               onPressed: _applyPromoCode,
-                              child: const Text('Apply'),
+                              child: Text(context.l10n.text('Apply')),
                             ),
                           ],
                         ),
@@ -498,18 +520,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           const SizedBox(height: 8),
                           Text(
                             _promoStatusMessage!,
-                            style:
-                                Theme.of(context).textTheme.bodySmall?.copyWith(
-                                      color: _appliedPromoCode == null
-                                          ? Theme.of(context).colorScheme.error
-                                          : AppColors.success,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: _appliedPromoCode == null
+                                      ? Theme.of(context).colorScheme.error
+                                      : AppColors.success,
+                                  fontWeight: FontWeight.w600,
+                                ),
                           ),
                         ],
                         const SizedBox(height: 6),
                         Text(
-                          'Use DEMO10 for SAR 10 off (demo only).',
+                          context.l10n.text(
+                            'Use DEMO10 for SAR 10 off (demo only).',
+                          ),
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -531,7 +555,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   ),
                 if (promoDiscount > 0)
                   _SummaryLine(
-                    label: 'Promo code (DEMO10)',
+                    label: context.l10n.text('Promo code (DEMO10)'),
                     amount: -promoDiscount,
                     valueColor: AppColors.success,
                   ),
@@ -569,9 +593,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               if (line.selectedOptions.isNotEmpty)
                                 Text(
                                   line.selectedOptions
-                                      .map((option) => context.l10n.text(
+                                      .map(
+                                        (option) => context.l10n.text(
                                           line.item.optionLabel(
-                                              option, context.l10n.isArabic)))
+                                            option,
+                                            context.l10n.isArabic,
+                                          ),
+                                        ),
+                                      )
                                       .join(', '),
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
@@ -715,8 +744,9 @@ class _OnlinePaymentButton extends StatelessWidget {
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(0, 48),
         foregroundColor: selected ? colors.primary : null,
-        backgroundColor:
-            selected ? colors.primary.withValues(alpha: 0.08) : null,
+        backgroundColor: selected
+            ? colors.primary.withValues(alpha: 0.08)
+            : null,
         side: BorderSide(
           color: selected ? colors.primary : colors.outlineVariant,
         ),
@@ -802,13 +832,14 @@ class _SummaryLine extends StatelessWidget {
             amount,
             arabic: context.l10n.isArabic,
           ),
-          style: (isTotal
-                  ? Theme.of(context).textTheme.titleLarge
-                  : Theme.of(context).textTheme.bodyLarge)
-              ?.copyWith(
-            color: valueColor ?? (isTotal ? AppColors.secondary : null),
-            fontWeight: isTotal ? FontWeight.w700 : null,
-          ),
+          style:
+              (isTotal
+                      ? Theme.of(context).textTheme.titleLarge
+                      : Theme.of(context).textTheme.bodyLarge)
+                  ?.copyWith(
+                    color: valueColor ?? (isTotal ? AppColors.secondary : null),
+                    fontWeight: isTotal ? FontWeight.w700 : null,
+                  ),
         ),
       ],
     );

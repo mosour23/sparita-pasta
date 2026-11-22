@@ -3,17 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../data/admin_repository.dart';
+import '../l10n/app_localizations.dart';
 import '../providers/cart_provider.dart';
 import '../providers/loyalty_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/saudi_formatters.dart';
 
 class PaymentScreen extends StatefulWidget {
-  const PaymentScreen({
-    super.key,
-    required this.order,
-    required this.items,
-  });
+  const PaymentScreen({super.key, required this.order, required this.items});
 
   final Map<String, dynamic> order;
   final List<Map<String, dynamic>> items;
@@ -34,8 +31,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
   void initState() {
     super.initState();
     final checkoutMethod = widget.order['payment_method']?.toString();
-    if (const {'Visa / Mastercard', 'Apple Pay', 'Google Pay'}
-        .contains(checkoutMethod)) {
+    if (const {
+      'Visa / Mastercard',
+      'Apple Pay',
+      'Google Pay',
+    }.contains(checkoutMethod)) {
       _selectedPaymentMethod = checkoutMethod!;
     }
   }
@@ -54,21 +54,21 @@ class _PaymentScreenState extends State<PaymentScreen> {
   String? _validateCardNumber(String? value) {
     final digits = (value ?? '').replaceAll(RegExp(r'\D'), '');
     if (digits.length < 13 || digits.length > 19) {
-      return 'Enter a card number with 13 to 19 digits.';
+      return context.l10n.text('Enter a card number with 13 to 19 digits.');
     }
     return null;
   }
 
   String? _validateExpiry(String? value) {
     if (!RegExp(r'^(0[1-9]|1[0-2])\/\d{2}$').hasMatch(value ?? '')) {
-      return 'Enter the expiry date as MM/YY.';
+      return context.l10n.text('Enter the expiry date as MM/YY.');
     }
     return null;
   }
 
   String? _validateCvv(String? value) {
     if (!RegExp(r'^\d{3,4}$').hasMatch(value ?? '')) {
-      return 'Enter a 3 or 4 digit security code.';
+      return context.l10n.text('Enter a 3 or 4 digit security code.');
     }
     return null;
   }
@@ -81,17 +81,18 @@ class _PaymentScreenState extends State<PaymentScreen> {
     try {
       await completeLocalDemoOrder(
         context,
-        order: {
-          ...widget.order,
-          'payment_method': _selectedPaymentMethod,
-        },
+        order: {...widget.order, 'payment_method': _selectedPaymentMethod},
         items: widget.items,
       );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Unable to save the demo order. Please try again.'),
+        SnackBar(
+          content: Text(
+            context.l10n.text(
+              'Unable to save the demo order. Please try again.',
+            ),
+          ),
         ),
       );
     } finally {
@@ -109,7 +110,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     ];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Payment')),
+      appBar: AppBar(title: Text(context.l10n.text('Payment'))),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) => SingleChildScrollView(
@@ -123,7 +124,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        'Choose a payment method',
+                        context.l10n.text('Choose a payment method'),
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       const SizedBox(height: 14),
@@ -136,15 +137,15 @@ class _PaymentScreenState extends State<PaymentScreen> {
                           return SizedBox(
                             width: constraints.maxWidth < 440
                                 ? (constraints.maxWidth > 40
-                                    ? constraints.maxWidth - 40
-                                    : constraints.maxWidth)
+                                      ? constraints.maxWidth - 40
+                                      : constraints.maxWidth)
                                 : 176,
                             child: OutlinedButton.icon(
                               onPressed: _isSubmitting
                                   ? null
                                   : () => setState(() {
-                                        _selectedPaymentMethod = option.label;
-                                      }),
+                                      _selectedPaymentMethod = option.label;
+                                    }),
                               icon: Icon(
                                 selected
                                     ? Icons.check_circle_rounded
@@ -153,10 +154,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
                               label: Text(option.label),
                               style: OutlinedButton.styleFrom(
                                 minimumSize: const Size(0, 54),
-                                backgroundColor:
-                                    selected ? colors.primaryContainer : null,
-                                foregroundColor:
-                                    selected ? colors.onPrimaryContainer : null,
+                                backgroundColor: selected
+                                    ? colors.primaryContainer
+                                    : null,
+                                foregroundColor: selected
+                                    ? colors.onPrimaryContainer
+                                    : null,
                                 side: BorderSide(
                                   color: selected
                                       ? colors.primary
@@ -170,24 +173,28 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       const SizedBox(height: 18),
                       Card(
                         color: AppColors.secondary.withValues(alpha: 0.08),
-                        child: const ListTile(
-                          leading: Icon(Icons.info_outline_rounded),
-                          title: Text('Demo payment only'),
+                        child: ListTile(
+                          leading: const Icon(Icons.info_outline_rounded),
+                          title: Text(context.l10n.text('Demo payment only')),
                           subtitle: Text(
-                            'Payment choices save a local demo order only. No real payment is processed. Do not enter real card details.',
+                            context.l10n.text(
+                              'Payment choices save a local demo order only. No real payment is processed. Do not enter real card details.',
+                            ),
                           ),
                         ),
                       ),
                       if (_isCardPayment) ...[
                         const SizedBox(height: 24),
                         Text(
-                          'Card details',
+                          context.l10n.text('Card details'),
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                         const SizedBox(height: 16),
                         TextFormField(
                           controller: _cardNumberController,
                           keyboardType: TextInputType.number,
+                          textDirection: TextDirection.ltr,
+                          textAlign: TextAlign.left,
                           autofillHints: const [],
                           enableSuggestions: false,
                           inputFormatters: [
@@ -195,8 +202,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                             LengthLimitingTextInputFormatter(19),
                           ],
                           validator: _validateCardNumber,
-                          decoration: const InputDecoration(
-                            labelText: 'Card Number',
+                          decoration: InputDecoration(
+                            labelText: context.l10n.text('Card Number'),
                             hintText: '4000 1234 5678 9010',
                             prefixIcon: Icon(Icons.credit_card_rounded),
                           ),
@@ -208,15 +215,20 @@ class _PaymentScreenState extends State<PaymentScreen> {
                               child: TextFormField(
                                 controller: _expiryController,
                                 keyboardType: TextInputType.number,
+                                textDirection: TextDirection.ltr,
+                                textAlign: TextAlign.left,
                                 autofillHints: const [],
                                 enableSuggestions: false,
                                 inputFormatters: const [_ExpiryDateFormatter()],
                                 validator: _validateExpiry,
-                                decoration: const InputDecoration(
-                                  labelText: 'Expiry Date (MM/YY)',
+                                decoration: InputDecoration(
+                                  labelText: context.l10n.text(
+                                    'Expiry Date (MM/YY)',
+                                  ),
                                   hintText: '12/30',
-                                  prefixIcon:
-                                      Icon(Icons.calendar_month_outlined),
+                                  prefixIcon: Icon(
+                                    Icons.calendar_month_outlined,
+                                  ),
                                 ),
                               ),
                             ),
@@ -225,6 +237,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                               child: TextFormField(
                                 controller: _cvvController,
                                 keyboardType: TextInputType.number,
+                                textDirection: TextDirection.ltr,
+                                textAlign: TextAlign.left,
                                 autofillHints: const [],
                                 enableSuggestions: false,
                                 obscureText: true,
@@ -233,8 +247,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                   LengthLimitingTextInputFormatter(4),
                                 ],
                                 validator: _validateCvv,
-                                decoration: const InputDecoration(
-                                  labelText: 'CVV',
+                                decoration: InputDecoration(
+                                  labelText: context.l10n.text('CVV'),
                                   hintText: '123',
                                   prefixIcon: Icon(Icons.lock_outline_rounded),
                                 ),
@@ -247,9 +261,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       Card(
                         child: ListTile(
                           leading: const Icon(Icons.receipt_long_outlined),
-                          title: const Text('Order total'),
+                          title: Text(context.l10n.text('Order total')),
                           trailing: Text(
-                            SaudiFormatters.formatSar(_total),
+                            SaudiFormatters.formatSar(
+                              _total,
+                              arabic: context.l10n.isArabic,
+                            ),
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                         ),
@@ -279,8 +296,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     : const Icon(Icons.lock_rounded),
                 label: Text(
                   _isCardPayment
-                      ? 'Pay & Confirm Order'
-                      : 'Confirm $_selectedPaymentMethod Order (Demo)',
+                      ? context.l10n.text('Pay & Confirm Order')
+                      : context.l10n.text('Confirm Order (Demo)'),
                 ),
               ),
             ),
@@ -346,16 +363,20 @@ Future<void> showDemoOrderSuccessDialog(
         color: AppColors.success,
         size: 52,
       ),
-      title: const Text('Order confirmed'),
+      title: Text(context.l10n.text('Order confirmed')),
       content: Text(
-        'Demo order $orderNumber was saved to Admin > Orders.\n'
-        'Total: ${SaudiFormatters.formatSar(total)}\n\n'
-        'No payment was processed.',
+        context.l10n.isArabic
+            ? 'حُفظ الطلب التجريبي $orderNumber في إدارة المطعم > الطلبات.\n'
+                  'الإجمالي: ${SaudiFormatters.formatSar(total, arabic: true)}\n\n'
+                  'لم تتم أي عملية دفع.'
+            : 'Demo order $orderNumber was saved to Admin > Orders.\n'
+                  'Total: ${SaudiFormatters.formatSar(total)}\n\n'
+                  'No payment was processed.',
       ),
       actions: [
         FilledButton(
           onPressed: () => Navigator.of(dialogContext).pop(),
-          child: const Text('Back to Home'),
+          child: Text(context.l10n.text('Back to Home')),
         ),
       ],
     ),

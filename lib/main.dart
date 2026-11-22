@@ -11,6 +11,7 @@ import 'screens/profile_screen.dart';
 import 'screens/reservation_screen.dart';
 import 'screens/search_screen.dart';
 import 'theme/app_theme.dart';
+import 'widgets/brand_launch_splash.dart';
 import 'providers/cart_provider.dart';
 import 'providers/catalog_provider.dart';
 import 'providers/branch_provider.dart';
@@ -55,7 +56,7 @@ class RestaurantApp extends StatelessWidget {
             GlobalCupertinoLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
           ],
-          home: const HomeScreen(),
+          home: const _LaunchExperience(),
           routes: {
             '/cart': (_) => const CartScreen(),
             '/checkout': (_) => const CheckoutScreen(),
@@ -66,6 +67,40 @@ class RestaurantApp extends StatelessWidget {
           },
         ),
       ),
+    );
+  }
+}
+
+class _LaunchExperience extends StatefulWidget {
+  const _LaunchExperience();
+
+  @override
+  State<_LaunchExperience> createState() => _LaunchExperienceState();
+}
+
+class _LaunchExperienceState extends State<_LaunchExperience> {
+  bool _showHome = false;
+
+  void _finishIntro() {
+    if (mounted && !_showHome) setState(() => _showHome = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: MediaQuery.of(context).disableAnimations
+          ? Duration.zero
+          : const Duration(milliseconds: 360),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) =>
+          FadeTransition(opacity: animation, child: child),
+      child: _showHome
+          ? const HomeScreen(key: ValueKey('restaurant-home'))
+          : BrandLaunchSplash(
+              key: const ValueKey('brand-launch'),
+              onFinished: _finishIntro,
+            ),
     );
   }
 }

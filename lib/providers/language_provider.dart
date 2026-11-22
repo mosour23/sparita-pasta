@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class LanguageProvider extends ChangeNotifier {
-  static const _preferenceKey = 'app_language';
+  static const _preferenceKey = 'app_language_v2';
 
-  Locale _locale = const Locale('en', 'SA');
+  Locale _locale = const Locale('ar', 'SA');
   Locale get locale => _locale;
 
   LanguageProvider() {
@@ -23,7 +23,7 @@ class LanguageProvider extends ChangeNotifier {
         notifyListeners();
       }
     } catch (_) {
-      // Keep English as the default if browser storage is unavailable.
+      // Keep Arabic as the default if browser storage is unavailable.
     }
   }
 

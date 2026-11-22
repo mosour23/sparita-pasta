@@ -10,10 +10,13 @@ import 'package:restaurant_ordering_app/screens/reservation_screen.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(
+    () => SharedPreferences.setMockInitialValues({'app_language_v2': 'en'}),
+  );
 
-  testWidgets('customer reservation appears in Admin and can be confirmed',
-      (tester) async {
+  testWidgets('customer reservation appears in Admin and can be confirmed', (
+    tester,
+  ) async {
     await tester.pumpWidget(const RestaurantApp());
     await tester.pumpAndSettle();
 
@@ -57,8 +60,9 @@ void main() {
     await tester.tap(find.text('Confirmed').last);
     await tester.pumpAndSettle();
 
-    final updated = (await AdminRepository.demo().reservations())
-        .firstWhere((reservation) => reservation.id == saved.id);
+    final updated = (await AdminRepository.demo().reservations()).firstWhere(
+      (reservation) => reservation.id == saved.id,
+    );
     expect(updated.status, 'Confirmed');
 
     final reservationCard = find

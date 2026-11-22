@@ -45,22 +45,22 @@ class _CartScreenState extends State<CartScreen> {
             : ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                 children: [
-                  ...cart.items.map((line) => _CartLine(
-                        line: line,
-                        notesController: _controllerFor(line),
-                        onQuantityChanged: (quantity) =>
-                            cart.updateQuantity(line.cartKey, quantity),
-                        onNotesChanged: (notes) =>
-                            cart.updateSpecialInstructions(
-                          line.cartKey,
-                          notes,
-                        ),
-                        onRemove: () => cart.removeItem(line.cartKey),
-                      )),
+                  ...cart.items.map(
+                    (line) => _CartLine(
+                      line: line,
+                      notesController: _controllerFor(line),
+                      onQuantityChanged: (quantity) =>
+                          cart.updateQuantity(line.cartKey, quantity),
+                      onNotesChanged: (notes) =>
+                          cart.updateSpecialInstructions(line.cartKey, notes),
+                      onRemove: () => cart.removeItem(line.cartKey),
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   Text(
-                      context.l10n.text('Kitchen Notes / Special Instructions'),
-                      style: Theme.of(context).textTheme.titleMedium),
+                    context.l10n.text('Kitchen Notes / Special Instructions'),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   const SizedBox(height: 8),
                   TextField(
                     controller: _orderNotesController,
@@ -90,16 +90,16 @@ class _CartScreenState extends State<CartScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(context.l10n.text('Total Price'),
-                              style: Theme.of(context).textTheme.titleLarge),
+                          Text(
+                            context.l10n.text('Total Price'),
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
                           Text(
                             SaudiFormatters.formatSar(
                               cart.total,
                               arabic: context.l10n.isArabic,
                             ),
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
+                            style: Theme.of(context).textTheme.titleLarge
                                 ?.copyWith(color: AppColors.secondary),
                           ),
                         ],
@@ -110,10 +110,12 @@ class _CartScreenState extends State<CartScreen> {
                         child: ElevatedButton.icon(
                           onPressed: () =>
                               Navigator.of(context).pushNamed('/checkout'),
-                          icon: const Icon(Icons.arrow_forward_rounded),
-                          label: Text(
-                            context.l10n.text('Proceed to Checkout'),
+                          icon: Icon(
+                            context.l10n.isArabic
+                                ? Icons.arrow_back_rounded
+                                : Icons.arrow_forward_rounded,
                           ),
+                          label: Text(context.l10n.text('Proceed to Checkout')),
                         ),
                       ),
                     ],
@@ -166,13 +168,16 @@ class _CartLine extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                          context.l10n.text(
-                              line.item.localizedName(context.l10n.isArabic)),
-                          style: Theme.of(context).textTheme.titleMedium),
+                        context.l10n.text(
+                          line.item.localizedName(context.l10n.isArabic),
+                        ),
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                       const SizedBox(height: 4),
                       Text(
-                        context.l10n.text(line.item
-                            .localizedDescription(context.l10n.isArabic)),
+                        context.l10n.text(
+                          line.item.localizedDescription(context.l10n.isArabic),
+                        ),
                         style: Theme.of(context).textTheme.bodyMedium,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -265,10 +270,8 @@ class _EmptyCart extends StatelessWidget {
           tween: Tween(begin: 0.94, end: 1),
           duration: const Duration(milliseconds: 360),
           curve: Curves.easeOutCubic,
-          builder: (context, scale, child) => Transform.scale(
-            scale: scale,
-            child: child,
-          ),
+          builder: (context, scale, child) =>
+              Transform.scale(scale: scale, child: child),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: Card(
@@ -284,17 +287,23 @@ class _EmptyCart extends StatelessWidget {
                         color: AppColors.primary.withValues(alpha: 0.1),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.shopping_bag_outlined,
-                          size: 38, color: AppColors.primary),
+                      child: const Icon(
+                        Icons.shopping_bag_outlined,
+                        size: 38,
+                        color: AppColors.primary,
+                      ),
                     ),
                     const SizedBox(height: 18),
-                    Text(context.l10n.text('Your cart is empty'),
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.titleLarge),
+                    Text(
+                      context.l10n.text('Your cart is empty'),
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
                     const SizedBox(height: 8),
                     Text(
                       context.l10n.text(
-                          'Add something delicious from the menu and it will appear here.'),
+                        'Add something delicious from the menu and it will appear here.',
+                      ),
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),

@@ -67,16 +67,26 @@ class ProfileScreen extends StatelessWidget {
             child: ListTile(
               leading: const CircleAvatar(
                 backgroundColor: Color(0x1AC73424),
-                child:
-                    Icon(Icons.lock_outline_rounded, color: AppColors.primary),
+                child: Icon(
+                  Icons.lock_outline_rounded,
+                  color: AppColors.primary,
+                ),
               ),
-              title: Text(context.l10n.isArabic
-                  ? 'دخول إدارة المطعم'
-                  : 'Restaurant admin'),
-              subtitle: Text(context.l10n.isArabic
-                  ? 'إدارة الطلبات والقائمة والفروع'
-                  : 'Manage orders, menu, and branches'),
-              trailing: const Icon(Icons.chevron_right_rounded),
+              title: Text(
+                context.l10n.isArabic
+                    ? 'دخول إدارة المطعم'
+                    : 'Restaurant admin',
+              ),
+              subtitle: Text(
+                context.l10n.isArabic
+                    ? 'إدارة الطلبات والقائمة والفروع'
+                    : 'Manage orders, menu, and branches',
+              ),
+              trailing: Icon(
+                context.l10n.isArabic
+                    ? Icons.chevron_left_rounded
+                    : Icons.chevron_right_rounded,
+              ),
               onTap: () => Navigator.of(context).pushNamed('/admin'),
             ),
           ),
@@ -94,9 +104,9 @@ class ProfileScreen extends StatelessWidget {
                   'Authentic Italian pasta with the warmth of Saudi hospitality. '
                   'Hail, since 2020.',
                 ),
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      height: 1.55,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyLarge?.copyWith(height: 1.55),
               ),
             ),
           ),
@@ -149,18 +159,18 @@ class ProfileScreen extends StatelessWidget {
                 children: [
                   Text(
                     context.l10n.text('Contact the restaurant'),
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: Colors.white,
-                        ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.titleLarge?.copyWith(color: Colors.white),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     context.l10n.text(
                       'Call or message the Al-Nuqra branch for help.',
                     ),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Colors.white70,
-                        ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(color: Colors.white70),
                   ),
                   const SizedBox(height: 16),
                   Row(
@@ -170,9 +180,9 @@ class ProfileScreen extends StatelessWidget {
                           onPressed: branches.isEmpty
                               ? null
                               : () => openExternalLink(
-                                    context,
-                                    branches.first.phoneUri,
-                                  ),
+                                  context,
+                                  branches.first.phoneUri,
+                                ),
                           icon: const Icon(Icons.phone_rounded),
                           label: Text(context.l10n.text('Call Al-Nuqra')),
                           style: FilledButton.styleFrom(
@@ -187,10 +197,11 @@ class ProfileScreen extends StatelessWidget {
                           onPressed: branches.isEmpty
                               ? null
                               : () => openExternalLink(
-                                    context,
-                                    branches.first.whatsappUri(
-                                        arabic: context.l10n.isArabic),
+                                  context,
+                                  branches.first.whatsappUri(
+                                    arabic: context.l10n.isArabic,
                                   ),
+                                ),
                           icon: const Icon(Icons.chat_rounded),
                           label: Text(context.l10n.text('WhatsApp Al-Nuqra')),
                           style: OutlinedButton.styleFrom(
@@ -250,18 +261,18 @@ class _RestaurantHero extends StatelessWidget {
                   Text(
                     context.l10n.text('Sparita Pasta'),
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                        ),
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     context.l10n.text(
                       'Authentic Italian pasta, Saudi hospitality.',
                     ),
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Colors.white70,
-                        ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(color: Colors.white70),
                   ),
                 ],
               ),
@@ -309,8 +320,10 @@ class _BranchCard extends StatelessWidget {
               children: [
                 const CircleAvatar(
                   backgroundColor: Color(0x1AC73424),
-                  child:
-                      Icon(Icons.location_on_rounded, color: AppColors.primary),
+                  child: Icon(
+                    Icons.location_on_rounded,
+                    color: AppColors.primary,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -324,10 +337,16 @@ class _BranchCard extends StatelessWidget {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 4),
-                      Text(context.l10n.text(
-                          branch.localizedAddress(context.l10n.isArabic))),
-                      Text(context.l10n.text(
-                          branch.localizedOpeningHours(context.l10n.isArabic))),
+                      Text(
+                        context.l10n.text(
+                          branch.localizedAddress(context.l10n.isArabic),
+                        ),
+                      ),
+                      Text(
+                        context.l10n.text(
+                          branch.localizedOpeningHours(context.l10n.isArabic),
+                        ),
+                      ),
                       Directionality(
                         textDirection: TextDirection.ltr,
                         child: Text(context.l10n.text(branch.phone)),

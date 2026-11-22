@@ -177,9 +177,10 @@ class _SupabaseSetupPage extends StatelessWidget {
               ),
               if (SupabaseConfig.initializationError != null) ...[
                 const SizedBox(height: 16),
-                Text(SupabaseConfig.initializationError!,
-                    style:
-                        TextStyle(color: Theme.of(context).colorScheme.error)),
+                Text(
+                  SupabaseConfig.initializationError!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
               ],
             ],
           ),
@@ -221,8 +222,11 @@ class _AdminLoginPage extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(Icons.admin_panel_settings_rounded,
-                        size: 48, color: Theme.of(context).colorScheme.primary),
+                    Icon(
+                      Icons.admin_panel_settings_rounded,
+                      size: 48,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                     const SizedBox(height: 14),
                     Text(
                       ar ? 'إدارة المطعم' : 'Restaurant admin',
@@ -252,9 +256,12 @@ class _AdminLoginPage extends StatelessWidget {
                     ),
                     if (error != null) ...[
                       const SizedBox(height: 12),
-                      Text(error!,
-                          style: TextStyle(
-                              color: Theme.of(context).colorScheme.error)),
+                      Text(
+                        error!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
                     ],
                     const SizedBox(height: 18),
                     FilledButton(
@@ -300,8 +307,9 @@ class _UnauthorizedPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final ar = context.l10n.isArabic;
     return Scaffold(
-      appBar:
-          AppBar(title: Text(ar ? 'صلاحية غير كافية' : 'Access not granted')),
+      appBar: AppBar(
+        title: Text(ar ? 'صلاحية غير كافية' : 'Access not granted'),
+      ),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -322,11 +330,13 @@ class _UnauthorizedPage extends StatelessWidget {
                 spacing: 8,
                 children: [
                   OutlinedButton(
-                      onPressed: onRetry,
-                      child: Text(ar ? 'إعادة المحاولة' : 'Retry')),
+                    onPressed: onRetry,
+                    child: Text(ar ? 'إعادة المحاولة' : 'Retry'),
+                  ),
                   FilledButton(
-                      onPressed: onSignOut,
-                      child: Text(ar ? 'تسجيل الخروج' : 'Sign out')),
+                    onPressed: onSignOut,
+                    child: Text(ar ? 'تسجيل الخروج' : 'Sign out'),
+                  ),
                 ],
               ),
             ],
@@ -377,8 +387,9 @@ class _AdminDashboard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Center(
                   child: Tooltip(
-                      message: email,
-                      child: const Icon(Icons.account_circle_outlined)),
+                    message: email,
+                    child: const Icon(Icons.account_circle_outlined),
+                  ),
                 ),
               ),
             IconButton(
@@ -391,18 +402,21 @@ class _AdminDashboard extends StatelessWidget {
             isScrollable: true,
             tabs: [
               Tab(
-                  icon: const Icon(Icons.receipt_long_rounded),
-                  text: ar ? 'الطلبات' : 'Orders'),
-              const Tab(
-                icon: Icon(Icons.event_available_rounded),
-                text: 'Reservations',
+                icon: const Icon(Icons.receipt_long_rounded),
+                text: ar ? 'الطلبات' : 'Orders',
               ),
               Tab(
-                  icon: const Icon(Icons.restaurant_menu_rounded),
-                  text: ar ? 'القائمة' : 'Menu'),
+                icon: const Icon(Icons.event_available_rounded),
+                text: ar ? 'الحجوزات' : 'Reservations',
+              ),
               Tab(
-                  icon: const Icon(Icons.storefront_rounded),
-                  text: ar ? 'الفروع' : 'Branches'),
+                icon: const Icon(Icons.restaurant_menu_rounded),
+                text: ar ? 'القائمة' : 'Menu',
+              ),
+              Tab(
+                icon: const Icon(Icons.storefront_rounded),
+                text: ar ? 'الفروع' : 'Branches',
+              ),
             ],
           ),
         ),
@@ -437,48 +451,49 @@ class _DemoPreviewBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        color: Theme.of(context).colorScheme.secondaryContainer,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.info_outline_rounded,
-                color: Theme.of(context).colorScheme.onSecondaryContainer),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isArabic
-                        ? 'وضع العرض التجريبي: بيانات القائمة والفروع للمعاينة فقط. التعديلات مؤقتة وتُحذف عند إعادة التحميل. لا يستقبل هذا الوضع طلبات حقيقية.'
-                        : 'Demo preview: menu and branch data are for review only. Changes are temporary and reset on reload. This mode cannot receive real orders.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSecondaryContainer,
-                        ),
-                  ),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: TextButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const _SupabaseSetupPage(),
-                        ),
-                      ),
-                      icon: const Icon(Icons.cloud_outlined, size: 18),
-                      label: Text(
-                          isArabic ? 'إعداد قاعدة البيانات' : 'Database setup'),
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    color: Theme.of(context).colorScheme.secondaryContainer,
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          Icons.info_outline_rounded,
+          color: Theme.of(context).colorScheme.onSecondaryContainer,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isArabic
+                    ? 'وضع العرض التجريبي: بيانات القائمة والفروع للمعاينة فقط. التعديلات مؤقتة وتُحذف عند إعادة التحميل. لا يستقبل هذا الوضع طلبات حقيقية.'
+                    : 'Demo preview: menu and branch data are for review only. Changes are temporary and reset on reload. This mode cannot receive real orders.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSecondaryContainer,
+                ),
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const _SupabaseSetupPage(),
                     ),
                   ),
-                ],
+                  icon: const Icon(Icons.cloud_outlined, size: 18),
+                  label: Text(
+                    isArabic ? 'إعداد قاعدة البيانات' : 'Database setup',
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      );
+      ],
+    ),
+  );
 }
 
 class _AdminOnlyMessage extends StatelessWidget {
@@ -487,13 +502,15 @@ class _AdminOnlyMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(isArabic
-              ? 'هذه الصفحة متاحة لحسابات المسؤول فقط.'
-              : 'This section is available to admin accounts only.'),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Text(
+        isArabic
+            ? 'هذه الصفحة متاحة لحسابات المسؤول فقط.'
+            : 'This section is available to admin accounts only.',
+      ),
+    ),
+  );
 }
 
 class _OrdersTab extends StatefulWidget {
@@ -543,13 +560,13 @@ class _OrdersTabState extends State<_OrdersTab> {
             title: isDemo
                 ? 'No demo orders yet'
                 : ar
-                    ? 'لا توجد طلبات محفوظة'
-                    : 'No saved orders yet',
+                ? 'لا توجد طلبات محفوظة'
+                : 'No saved orders yet',
             message: isDemo
                 ? 'Place an order in customer checkout to see it here.'
                 : ar
-                    ? 'إتمام الطلب في تطبيق العملاء ما زال تجريبيًا ولا يرسل الطلبات إلى قاعدة البيانات.'
-                    : 'Customer checkout is still a demo and does not submit orders to this database.',
+                ? 'إتمام الطلب في تطبيق العملاء ما زال تجريبيًا ولا يرسل الطلبات إلى قاعدة البيانات.'
+                : 'Customer checkout is still a demo and does not submit orders to this database.',
             onRefresh: _reload,
           );
         }
@@ -565,18 +582,23 @@ class _OrdersTabState extends State<_OrdersTab> {
               return Card(
                 clipBehavior: Clip.antiAlias,
                 child: ExpansionTile(
-                  leading:
-                      const CircleAvatar(child: Icon(Icons.receipt_rounded)),
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.receipt_rounded),
+                  ),
                   title: Text('${order['order_number'] ?? id.substring(0, 8)}'),
                   subtitle: Text(
-                    '${order['customer_name'] ?? (ar ? 'عميل' : 'Customer')} · ${order['customer_phone'] ?? ''}\n${_dateLabel(order['created_at'])} · ${order['fulfillment_type'] ?? ''}',
+                    '${order['customer_name'] ?? (ar ? 'عميل' : 'Customer')} · ${order['customer_phone'] ?? ''}\n${_dateLabel(context, order['created_at'])} · ${context.l10n.text(order['fulfillment_type']?.toString() ?? '')}',
                   ),
                   trailing: DropdownButton<String>(
                     value: _statuses.contains(status) ? status : 'pending',
                     underline: const SizedBox.shrink(),
                     items: _statuses
-                        .map((value) => DropdownMenuItem(
-                            value: value, child: Text(_statusLabel(value))))
+                        .map(
+                          (value) => DropdownMenuItem(
+                            value: value,
+                            child: Text(context.l10n.text(_statusLabel(value))),
+                          ),
+                        )
                         .toList(),
                     onChanged: (value) {
                       if (value != null && value != status)
@@ -589,7 +611,8 @@ class _OrdersTabState extends State<_OrdersTab> {
                       builder: (context, itemSnapshot) {
                         if (itemSnapshot.hasError) {
                           return ListTile(
-                              title: Text(_friendlyError(itemSnapshot.error!)));
+                            title: Text(_friendlyError(itemSnapshot.error!)),
+                          );
                         }
                         if (!itemSnapshot.hasData) {
                           return const Padding(
@@ -603,46 +626,61 @@ class _OrdersTabState extends State<_OrdersTab> {
                               ListTile(
                                 dense: true,
                                 title: Text(
-                                    '${item['quantity']} × ${item['item_name_snapshot']}'),
+                                  '${item['quantity']} × ${context.l10n.text(item['item_name_snapshot']?.toString() ?? '')}',
+                                ),
                                 subtitle: Text(
-                                    '${item['selected_options'] ?? ''} ${item['instructions'] ?? ''}'
-                                        .trim()),
-                                trailing: Text(SaudiFormatters.formatSarSigned(
-                                  (item['unit_price_sar'] as num?)
-                                          ?.toDouble() ??
-                                      0,
-                                  arabic: ar,
-                                )),
+                                  '${item['selected_options'] ?? ''} ${item['instructions'] ?? ''}'
+                                      .trim(),
+                                ),
+                                trailing: Text(
+                                  SaudiFormatters.formatSarSigned(
+                                    (item['unit_price_sar'] as num?)
+                                            ?.toDouble() ??
+                                        0,
+                                    arabic: ar,
+                                  ),
+                                ),
                               ),
                             if (order['payment_method'] != null)
                               ListTile(
                                 dense: true,
                                 leading: const Icon(Icons.payments_outlined),
-                                title: const Text('Payment Method'),
+                                title: Text(
+                                  context.l10n.text('Payment Method'),
+                                ),
                                 subtitle: Text(
-                                  order['payment_method'].toString(),
+                                  context.l10n.text(
+                                    order['payment_method'].toString(),
+                                  ),
                                 ),
                               ),
                             if (order['branch_name'] != null)
                               ListTile(
                                 dense: true,
                                 leading: const Icon(Icons.storefront_outlined),
-                                title: const Text('Branch'),
-                                subtitle: Text(order['branch_name'].toString()),
+                                title: Text(context.l10n.text('Branch')),
+                                subtitle: Text(
+                                  context.l10n.text(
+                                    order['branch_name'].toString(),
+                                  ),
+                                ),
                               ),
                             if (order['delivery_address'] != null)
                               ListTile(
                                 dense: true,
                                 leading: const Icon(Icons.location_on_outlined),
                                 title: Text(
-                                    '${ar ? 'العنوان' : 'Address'}: ${order['delivery_address']}'),
+                                  '${ar ? 'العنوان' : 'Address'}: ${order['delivery_address']}',
+                                ),
                               ),
                             ListTile(
                               title: Text(ar ? 'الإجمالي' : 'Total'),
-                              trailing: Text(SaudiFormatters.formatSarSigned(
-                                (order['total_sar'] as num?)?.toDouble() ?? 0,
-                                arabic: ar,
-                              )),
+                              trailing: Text(
+                                SaudiFormatters.formatSarSigned(
+                                  (order['total_sar'] as num?)?.toDouble() ?? 0,
+                                  arabic: ar,
+                                ),
+                              ),
                             ),
                           ],
                         );
@@ -665,7 +703,7 @@ const _statuses = [
   'preparing',
   'ready',
   'completed',
-  'cancelled'
+  'cancelled',
 ];
 
 String _statusLabel(String status) {
@@ -673,9 +711,13 @@ String _statusLabel(String status) {
   return status[0].toUpperCase() + status.substring(1);
 }
 
-String _dateLabel(dynamic value) {
+String _dateLabel(BuildContext context, dynamic value) {
   final parsed = DateTime.tryParse(value?.toString() ?? '');
-  return parsed?.toLocal().toString().substring(0, 16) ?? '';
+  if (parsed == null) return '';
+  final local = parsed.toLocal();
+  final localizations = MaterialLocalizations.of(context);
+  return '${localizations.formatMediumDate(local)} · '
+      '${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
 }
 
 class _ReservationsTab extends StatefulWidget {
@@ -734,9 +776,10 @@ class _ReservationsTabState extends State<_ReservationsTab> {
     if (_reservations.isEmpty) {
       return _EmptyPanel(
         icon: Icons.event_busy_outlined,
-        title: 'No reservations yet',
-        message:
-            'Customer bookings will appear here after they are submitted in the app.',
+        title: context.l10n.text('No reservations yet'),
+        message: context.l10n.text(
+          'Customer bookings will appear here after they are submitted in the app.',
+        ),
         onRefresh: _load,
       );
     }
@@ -750,10 +793,7 @@ class _ReservationsTabState extends State<_ReservationsTab> {
           final reservation = _reservations[index];
           return Card(
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 10,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -762,24 +802,26 @@ class _ReservationsTabState extends State<_ReservationsTab> {
                     leading: const CircleAvatar(
                       child: Icon(Icons.event_available_rounded),
                     ),
-                    title: Text(_reservationDateLabel(reservation.date)),
+                    title: Text(
+                      _reservationDateLabel(context, reservation.date),
+                    ),
                     subtitle: Text(
                       reservation.time +
                           ' · ' +
                           reservation.guests.toString() +
-                          (reservation.guests == 1 ? ' guest' : ' guests'),
+                          ' ${context.l10n.text(reservation.guests == 1 ? 'guest' : 'guests')}',
                     ),
                     trailing: DropdownButton<String>(
                       value: reservation.status,
                       underline: const SizedBox.shrink(),
-                      items: const [
+                      items: [
                         DropdownMenuItem(
                           value: 'Pending',
-                          child: Text('Pending'),
+                          child: Text(context.l10n.text('Pending')),
                         ),
                         DropdownMenuItem(
                           value: 'Confirmed',
-                          child: Text('Confirmed'),
+                          child: Text(context.l10n.text('Confirmed')),
                         ),
                       ],
                       onChanged: (value) {
@@ -800,9 +842,11 @@ class _ReservationsTabState extends State<_ReservationsTab> {
                               : Icons.chair_alt_outlined,
                         ),
                         label: Text(
-                          reservation.isFamilySection
-                              ? 'Family Section'
-                              : 'Family Section not requested',
+                          context.l10n.text(
+                            reservation.isFamilySection
+                                ? 'Family Section'
+                                : 'Family Section not requested',
+                          ),
                         ),
                       ),
                     ],
@@ -817,27 +861,8 @@ class _ReservationsTabState extends State<_ReservationsTab> {
   }
 }
 
-String _reservationDateLabel(DateTime date) {
-  const months = [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December',
-  ];
-  return months[date.month - 1] +
-      ' ' +
-      date.day.toString() +
-      ', ' +
-      date.year.toString();
-}
+String _reservationDateLabel(BuildContext context, DateTime date) =>
+    MaterialLocalizations.of(context).formatMediumDate(date);
 
 class _MenuTab extends StatefulWidget {
   const _MenuTab({required this.repository});
@@ -912,9 +937,11 @@ class _MenuTabState extends State<_MenuTab> {
       await _load();
       if (selectedImageBytes != null && !widget.repository.isDemo && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'The menu item was saved, but gallery images need Supabase Storage before they can be shared with customers.',
+              context.l10n.text(
+                'The menu item was saved, but gallery images need Supabase Storage before they can be shared with customers.',
+              ),
             ),
           ),
         );
@@ -944,8 +971,11 @@ class _MenuTabState extends State<_MenuTab> {
           child: Row(
             children: [
               Expanded(
-                  child: Text(ar ? 'أصناف القائمة' : 'Menu items',
-                      style: Theme.of(context).textTheme.titleMedium)),
+                child: Text(
+                  ar ? 'أصناف القائمة' : 'Menu items',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
               FilledButton.icon(
                 onPressed: () => _edit(),
                 icon: const Icon(Icons.add_rounded),
@@ -971,8 +1001,10 @@ class _MenuTabState extends State<_MenuTab> {
                     itemCount: _items.length,
                     itemBuilder: (context, index) {
                       final item = _items[index];
-                      final category =
-                          _categoryById(_categories, item['category_id']);
+                      final category = _categoryById(
+                        _categories,
+                        item['category_id'],
+                      );
                       final name = _localized(item, 'name', ar);
                       final available = item['is_available'] == true;
                       return Card(
@@ -983,29 +1015,33 @@ class _MenuTabState extends State<_MenuTab> {
                           ),
                           title: Text(name),
                           subtitle: Text(
-                              '${category == null ? '' : _localized(category, 'name', ar)} · ${SaudiFormatters.formatSarSigned((item['price_sar'] as num?)?.toDouble() ?? 0, arabic: ar)}'),
-                          isThreeLine: item['allergen_codes'] is List &&
+                            '${category == null ? '' : _localized(category, 'name', ar)} · ${SaudiFormatters.formatSarSigned((item['price_sar'] as num?)?.toDouble() ?? 0, arabic: ar)}',
+                          ),
+                          isThreeLine:
+                              item['allergen_codes'] is List &&
                               (item['allergen_codes'] as List).isNotEmpty,
                           trailing: Wrap(
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Switch(
-                                  value: available,
-                                  onChanged: (value) async {
-                                    final catalog =
-                                        context.read<CatalogProvider>();
-                                    try {
-                                      await widget.repository
-                                          .setMenuAvailability(
-                                              item['id'] as String, value);
-                                      await catalog.load();
-                                      await _load();
-                                    } catch (error) {
-                                      if (context.mounted) {
-                                        _showError(context, error);
-                                      }
+                                value: available,
+                                onChanged: (value) async {
+                                  final catalog = context
+                                      .read<CatalogProvider>();
+                                  try {
+                                    await widget.repository.setMenuAvailability(
+                                      item['id'] as String,
+                                      value,
+                                    );
+                                    await catalog.load();
+                                    await _load();
+                                  } catch (error) {
+                                    if (context.mounted) {
+                                      _showError(context, error);
                                     }
-                                  }),
+                                  }
+                                },
+                              ),
                               PopupMenuButton<String>(
                                 onSelected: (value) {
                                   if (value == 'edit') _edit(item: item);
@@ -1013,13 +1049,15 @@ class _MenuTabState extends State<_MenuTab> {
                                 },
                                 itemBuilder: (_) => [
                                   PopupMenuItem(
-                                      value: 'edit',
-                                      child: Text(ar ? 'تعديل' : 'Edit')),
+                                    value: 'edit',
+                                    child: Text(ar ? 'تعديل' : 'Edit'),
+                                  ),
                                   PopupMenuItem(
-                                      value: 'options',
-                                      child: Text(ar
-                                          ? 'خيارات الصنف'
-                                          : 'Item options')),
+                                    value: 'options',
+                                    child: Text(
+                                      ar ? 'خيارات الصنف' : 'Item options',
+                                    ),
+                                  ),
                                 ],
                               ),
                             ],
@@ -1098,18 +1136,24 @@ class _MenuItemDialog extends StatefulWidget {
 
 class _MenuItemDialogState extends State<_MenuItemDialog> {
   final ImagePicker _imagePicker = ImagePicker();
-  late final _nameEn =
-      TextEditingController(text: widget.item?['name_en']?.toString());
-  late final _nameAr =
-      TextEditingController(text: widget.item?['name_ar']?.toString());
-  late final _descriptionEn =
-      TextEditingController(text: widget.item?['description_en']?.toString());
-  late final _descriptionAr =
-      TextEditingController(text: widget.item?['description_ar']?.toString());
-  late final _price =
-      TextEditingController(text: widget.item?['price_sar']?.toString());
+  late final _nameEn = TextEditingController(
+    text: widget.item?['name_en']?.toString(),
+  );
+  late final _nameAr = TextEditingController(
+    text: widget.item?['name_ar']?.toString(),
+  );
+  late final _descriptionEn = TextEditingController(
+    text: widget.item?['description_en']?.toString(),
+  );
+  late final _descriptionAr = TextEditingController(
+    text: widget.item?['description_ar']?.toString(),
+  );
+  late final _price = TextEditingController(
+    text: widget.item?['price_sar']?.toString(),
+  );
   late final _allergens = TextEditingController(
-      text: (widget.item?['allergen_codes'] as List?)?.join(', '));
+    text: (widget.item?['allergen_codes'] as List?)?.join(', '),
+  );
   String? _existingImageUrl;
   Uint8List? _selectedImageBytes;
   String? _categoryId;
@@ -1144,7 +1188,9 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open the photo library.')),
+        SnackBar(
+          content: Text(context.l10n.text('Could not open the photo library.')),
+        ),
       );
     }
   }
@@ -1173,24 +1219,24 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
                     child: imageBytes != null && imageBytes.isNotEmpty
                         ? Image.memory(imageBytes, fit: BoxFit.cover)
                         : imageUrl?.isNotEmpty == true
-                            ? FoodItemImage(
-                                assetPath: isBundledAsset ? imageUrl! : '',
-                                networkUrl: isBundledAsset ? null : imageUrl,
-                                width: 76,
-                                height: 76,
-                                fit: BoxFit.cover,
-                              )
-                            : Container(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .primaryContainer,
-                                child: Icon(
-                                  Icons.add_photo_alternate_outlined,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onPrimaryContainer,
-                                ),
-                              ),
+                        ? FoodItemImage(
+                            assetPath: isBundledAsset ? imageUrl! : '',
+                            networkUrl: isBundledAsset ? null : imageUrl,
+                            width: 76,
+                            height: 76,
+                            fit: BoxFit.cover,
+                          )
+                        : Container(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.primaryContainer,
+                            child: Icon(
+                              Icons.add_photo_alternate_outlined,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onPrimaryContainer,
+                            ),
+                          ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -1237,7 +1283,7 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
       _descriptionEn,
       _descriptionAr,
       _price,
-      _allergens
+      _allergens,
     ]) {
       c.dispose();
     }
@@ -1248,9 +1294,11 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
   Widget build(BuildContext context) {
     final ar = context.l10n.isArabic;
     return AlertDialog(
-      title: Text(widget.item == null
-          ? (ar ? 'إضافة صنف' : 'Add menu item')
-          : (ar ? 'تعديل الصنف' : 'Edit menu item')),
+      title: Text(
+        widget.item == null
+            ? (ar ? 'إضافة صنف' : 'Add menu item')
+            : (ar ? 'تعديل الصنف' : 'Edit menu item'),
+      ),
       content: SizedBox(
         width: 520,
         child: SingleChildScrollView(
@@ -1260,53 +1308,74 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
               _formField(_nameEn, 'Name (English)', 'الاسم بالإنجليزية'),
               _formField(_nameAr, 'Name (Arabic)', 'الاسم بالعربية'),
               _formField(
-                  _descriptionEn, 'Description (English)', 'الوصف بالإنجليزية',
-                  maxLines: 2),
+                _descriptionEn,
+                'Description (English)',
+                'الوصف بالإنجليزية',
+                maxLines: 2,
+              ),
               _formField(
-                  _descriptionAr, 'Description (Arabic)', 'الوصف بالعربية',
-                  maxLines: 2),
+                _descriptionAr,
+                'Description (Arabic)',
+                'الوصف بالعربية',
+                maxLines: 2,
+              ),
               DropdownButtonFormField<String>(
                 value: widget.categories.any((row) => row['id'] == _categoryId)
                     ? _categoryId
                     : null,
-                decoration:
-                    InputDecoration(labelText: ar ? 'الفئة' : 'Category'),
+                decoration: InputDecoration(
+                  labelText: ar ? 'الفئة' : 'Category',
+                ),
                 items: widget.categories
-                    .map((row) => DropdownMenuItem<String>(
-                          value: row['id'] as String,
-                          child: Text(_localized(row, 'name', ar)),
-                        ))
+                    .map(
+                      (row) => DropdownMenuItem<String>(
+                        value: row['id'] as String,
+                        child: Text(_localized(row, 'name', ar)),
+                      ),
+                    )
                     .toList(),
                 onChanged: (value) => setState(() => _categoryId = value),
               ),
-              _formField(_price, 'Price (SAR)', 'السعر (ريال)',
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true)),
+              _formField(
+                _price,
+                'Price (SAR)',
+                'السعر (ريال)',
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+              ),
               _imagePickerTile(),
-              _formField(_allergens, 'Allergens (comma separated)',
-                  'مسببات الحساسية (افصل بفواصل)'),
+              _formField(
+                _allergens,
+                'Allergens (comma separated)',
+                'مسببات الحساسية (افصل بفواصل)',
+              ),
               SwitchListTile(
-                  title: Text(ar ? 'متاح للطلب' : 'Available to order'),
-                  value: _available,
-                  onChanged: (v) => setState(() => _available = v)),
+                title: Text(ar ? 'متاح للطلب' : 'Available to order'),
+                value: _available,
+                onChanged: (v) => setState(() => _available = v),
+              ),
               SwitchListTile(
-                  title: Text(ar ? 'طبق مميز' : 'Featured dish'),
-                  value: _featured,
-                  onChanged: (v) => setState(() => _featured = v)),
+                title: Text(ar ? 'طبق مميز' : 'Featured dish'),
+                value: _featured,
+                onChanged: (v) => setState(() => _featured = v),
+              ),
             ],
           ),
         ),
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(ar ? 'إلغاء' : 'Cancel')),
+          onPressed: () => Navigator.pop(context),
+          child: Text(ar ? 'إلغاء' : 'Cancel'),
+        ),
         FilledButton(
           onPressed: () {
             final parsedPrice = double.tryParse(_price.text.trim());
             if (_nameEn.text.trim().isEmpty ||
                 parsedPrice == null ||
-                _categoryId == null) return;
+                _categoryId == null)
+              return;
             Navigator.pop(context, {
               'category_id': _categoryId,
               'name_en': _nameEn.text.trim(),
@@ -1331,18 +1400,23 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
     );
   }
 
-  Widget _formField(TextEditingController c, String en, String arabic,
-          {int maxLines = 1, TextInputType? keyboardType}) =>
-      Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: TextField(
-          controller: c,
-          maxLines: maxLines,
-          keyboardType: keyboardType,
-          decoration:
-              InputDecoration(labelText: context.l10n.isArabic ? arabic : en),
-        ),
-      );
+  Widget _formField(
+    TextEditingController c,
+    String en,
+    String arabic, {
+    int maxLines = 1,
+    TextInputType? keyboardType,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: TextField(
+      controller: c,
+      maxLines: maxLines,
+      keyboardType: keyboardType,
+      decoration: InputDecoration(
+        labelText: context.l10n.isArabic ? arabic : en,
+      ),
+    ),
+  );
 }
 
 class _ItemOptionsDialog extends StatefulWidget {
@@ -1355,12 +1429,14 @@ class _ItemOptionsDialog extends StatefulWidget {
 }
 
 class _ItemOptionsDialogState extends State<_ItemOptionsDialog> {
-  late Future<List<Map<String, dynamic>>> _future =
-      widget.repository.optionGroups(widget.item['id'] as String);
+  late Future<List<Map<String, dynamic>>> _future = widget.repository
+      .optionGroups(widget.item['id'] as String);
 
   Future<void> _reload() async {
-    setState(() =>
-        _future = widget.repository.optionGroups(widget.item['id'] as String));
+    setState(
+      () =>
+          _future = widget.repository.optionGroups(widget.item['id'] as String),
+    );
     await _future;
   }
 
@@ -1372,69 +1448,86 @@ class _ItemOptionsDialogState extends State<_ItemOptionsDialog> {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (context) => StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
-                title: Text(context.l10n.isArabic
-                    ? 'مجموعة خيارات جديدة'
-                    : 'New option group'),
-                content: Column(mainAxisSize: MainAxisSize.min, children: [
-                  TextField(
-                      controller: nameEn,
-                      decoration:
-                          const InputDecoration(labelText: 'Name (English)')),
-                  TextField(
-                      controller: nameAr,
-                      decoration:
-                          const InputDecoration(labelText: 'Name (Arabic)')),
-                  DropdownButtonFormField<String>(
-                    value: selectionType,
-                    decoration: InputDecoration(
-                        labelText: context.l10n.isArabic
-                            ? 'نوع الاختيار'
-                            : 'Selection type'),
-                    items: [
-                      DropdownMenuItem(
-                          value: 'single',
-                          child: Text(context.l10n.isArabic
-                              ? 'اختيار واحد'
-                              : 'Choose one')),
-                      DropdownMenuItem(
-                          value: 'multiple',
-                          child: Text(context.l10n.isArabic
-                              ? 'اختيارات متعددة'
-                              : 'Choose multiple')),
-                    ],
-                    onChanged: (value) =>
-                        setDialogState(() => selectionType = value ?? 'single'),
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(
+            context.l10n.isArabic ? 'مجموعة خيارات جديدة' : 'New option group',
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameEn,
+                decoration: InputDecoration(
+                  labelText: context.l10n.text('Name (English)'),
+                ),
+              ),
+              TextField(
+                controller: nameAr,
+                decoration: InputDecoration(
+                  labelText: context.l10n.text('Name (Arabic)'),
+                ),
+              ),
+              DropdownButtonFormField<String>(
+                value: selectionType,
+                decoration: InputDecoration(
+                  labelText: context.l10n.isArabic
+                      ? 'نوع الاختيار'
+                      : 'Selection type',
+                ),
+                items: [
+                  DropdownMenuItem(
+                    value: 'single',
+                    child: Text(
+                      context.l10n.isArabic ? 'اختيار واحد' : 'Choose one',
+                    ),
                   ),
-                  SwitchListTile(
-                      title:
-                          Text(context.l10n.isArabic ? 'إلزامي' : 'Required'),
-                      value: required,
-                      onChanged: (v) => setDialogState(() => required = v)),
-                ]),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text(context.l10n.isArabic ? 'إلغاء' : 'Cancel')),
-                  FilledButton(
-                      onPressed: () => Navigator.pop(context, {
-                            'name_en': nameEn.text.trim(),
-                            'name_ar': nameAr.text.trim(),
-                            'selection_type': selectionType,
-                            'min_selections': required ? 1 : 0,
-                            'max_selections': selectionType == 'single' ? 1 : 5,
-                            'is_required': required,
-                            'is_active': true
-                          }),
-                      child: Text(context.l10n.isArabic ? 'إنشاء' : 'Create')),
+                  DropdownMenuItem(
+                    value: 'multiple',
+                    child: Text(
+                      context.l10n.isArabic
+                          ? 'اختيارات متعددة'
+                          : 'Choose multiple',
+                    ),
+                  ),
                 ],
-              )),
+                onChanged: (value) =>
+                    setDialogState(() => selectionType = value ?? 'single'),
+              ),
+              SwitchListTile(
+                title: Text(context.l10n.isArabic ? 'إلزامي' : 'Required'),
+                value: required,
+                onChanged: (v) => setDialogState(() => required = v),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(context.l10n.isArabic ? 'إلغاء' : 'Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, {
+                'name_en': nameEn.text.trim(),
+                'name_ar': nameAr.text.trim(),
+                'selection_type': selectionType,
+                'min_selections': required ? 1 : 0,
+                'max_selections': selectionType == 'single' ? 1 : 5,
+                'is_required': required,
+                'is_active': true,
+              }),
+              child: Text(context.l10n.isArabic ? 'إنشاء' : 'Create'),
+            ),
+          ],
+        ),
+      ),
     );
     _disposeAfterDialog([nameEn, nameAr]);
     if (result == null || (result['name_en'] as String).isEmpty) return;
     try {
-      await widget.repository
-          .addOptionGroup(widget.item['id'] as String, result);
+      await widget.repository.addOptionGroup(
+        widget.item['id'] as String,
+        result,
+      );
       await _reload();
     } catch (error) {
       if (mounted) _showError(context, error);
@@ -1448,34 +1541,49 @@ class _ItemOptionsDialogState extends State<_ItemOptionsDialog> {
     final values = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (context) => AlertDialog(
-        title:
-            Text(context.l10n.isArabic ? 'إضافة اختيار' : 'Add option choice'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
+        title: Text(
+          context.l10n.isArabic ? 'إضافة اختيار' : 'Add option choice',
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
               controller: en,
-              decoration: const InputDecoration(labelText: 'Label (English)')),
-          TextField(
+              decoration: InputDecoration(
+                labelText: context.l10n.text('Label (English)'),
+              ),
+            ),
+            TextField(
               controller: ar,
-              decoration: const InputDecoration(labelText: 'Label (Arabic)')),
-          TextField(
+              decoration: InputDecoration(
+                labelText: context.l10n.text('Label (Arabic)'),
+              ),
+            ),
+            TextField(
               controller: price,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              decoration:
-                  const InputDecoration(labelText: 'Extra price (SAR)')),
-        ]),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: context.l10n.text('Extra price (SAR)'),
+              ),
+            ),
+          ],
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(context.l10n.isArabic ? 'إلغاء' : 'Cancel')),
+            onPressed: () => Navigator.pop(context),
+            child: Text(context.l10n.isArabic ? 'إلغاء' : 'Cancel'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(context, {
-                    'label_en': en.text.trim(),
-                    'label_ar': ar.text.trim(),
-                    'price_delta_sar': double.tryParse(price.text) ?? 0,
-                    'is_available': true
-                  }),
-              child: Text(context.l10n.isArabic ? 'حفظ' : 'Save')),
+            onPressed: () => Navigator.pop(context, {
+              'label_en': en.text.trim(),
+              'label_ar': ar.text.trim(),
+              'price_delta_sar': double.tryParse(price.text) ?? 0,
+              'is_available': true,
+            }),
+            child: Text(context.l10n.isArabic ? 'حفظ' : 'Save'),
+          ),
         ],
       ),
     );
@@ -1494,7 +1602,8 @@ class _ItemOptionsDialogState extends State<_ItemOptionsDialog> {
     final ar = context.l10n.isArabic;
     return AlertDialog(
       title: Text(
-          '${ar ? 'خيارات' : 'Options'} · ${_localized(widget.item, 'name', ar)}'),
+        '${ar ? 'خيارات' : 'Options'} · ${_localized(widget.item, 'name', ar)}',
+      ),
       content: SizedBox(
         width: 520,
         child: FutureBuilder<List<Map<String, dynamic>>>(
@@ -1504,34 +1613,45 @@ class _ItemOptionsDialogState extends State<_ItemOptionsDialog> {
             if (!snapshot.hasData)
               return const Center(child: CircularProgressIndicator());
             if (snapshot.data!.isEmpty)
-              return Text(ar
-                  ? 'لا توجد مجموعات خيارات بعد.'
-                  : 'No option groups yet. Add pasta types, sauces, or extras.');
+              return Text(
+                ar
+                    ? 'لا توجد مجموعات خيارات بعد.'
+                    : 'No option groups yet. Add pasta types, sauces, or extras.',
+              );
             return ListView(
               shrinkWrap: true,
               children: [
                 for (final group in snapshot.data!)
                   ExpansionTile(
                     title: Text(_localized(group, 'name', ar)),
-                    subtitle: Text(group['is_required'] == true
-                        ? (ar ? 'مطلوب' : 'Required')
-                        : (ar ? 'اختياري' : 'Optional')),
+                    subtitle: Text(
+                      group['is_required'] == true
+                          ? (ar ? 'مطلوب' : 'Required')
+                          : (ar ? 'اختياري' : 'Optional'),
+                    ),
                     trailing: IconButton(
-                        onPressed: () => _addChoice(group['id'] as String),
-                        icon: const Icon(Icons.add_circle_outline),
-                        tooltip: ar ? 'إضافة اختيار' : 'Add choice'),
+                      onPressed: () => _addChoice(group['id'] as String),
+                      icon: const Icon(Icons.add_circle_outline),
+                      tooltip: ar ? 'إضافة اختيار' : 'Add choice',
+                    ),
                     children: [
                       for (final raw
                           in (group['option_choices'] as List? ?? []))
                         ListTile(
                           dense: true,
-                          title: Text(_localized(
+                          title: Text(
+                            _localized(
                               Map<String, dynamic>.from(raw as Map),
                               'label',
-                              ar)),
-                          trailing: Text(SaudiFormatters.formatSarSigned(
+                              ar,
+                            ),
+                          ),
+                          trailing: Text(
+                            SaudiFormatters.formatSarSigned(
                               (raw['price_delta_sar'] as num?)?.toDouble() ?? 0,
-                              arabic: ar)),
+                              arabic: ar,
+                            ),
+                          ),
                         ),
                     ],
                   ),
@@ -1542,12 +1662,14 @@ class _ItemOptionsDialogState extends State<_ItemOptionsDialog> {
       ),
       actions: [
         TextButton.icon(
-            onPressed: _addGroup,
-            icon: const Icon(Icons.add),
-            label: Text(ar ? 'مجموعة' : 'Add group')),
+          onPressed: _addGroup,
+          icon: const Icon(Icons.add),
+          label: Text(ar ? 'مجموعة' : 'Add group'),
+        ),
         TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(ar ? 'إغلاق' : 'Close')),
+          onPressed: () => Navigator.pop(context),
+          child: Text(ar ? 'إغلاق' : 'Close'),
+        ),
       ],
     );
   }
@@ -1576,61 +1698,75 @@ class _BranchesTabState extends State<_BranchesTab> {
     final fields = <String, TextEditingController>{
       'name_en': TextEditingController(text: branch['name_en']?.toString()),
       'name_ar': TextEditingController(text: branch['name_ar']?.toString()),
-      'address_en':
-          TextEditingController(text: branch['address_en']?.toString()),
-      'address_ar':
-          TextEditingController(text: branch['address_ar']?.toString()),
+      'address_en': TextEditingController(
+        text: branch['address_en']?.toString(),
+      ),
+      'address_ar': TextEditingController(
+        text: branch['address_ar']?.toString(),
+      ),
       'phone': TextEditingController(text: branch['phone']?.toString()),
-      'whatsapp_number':
-          TextEditingController(text: branch['whatsapp_number']?.toString()),
+      'whatsapp_number': TextEditingController(
+        text: branch['whatsapp_number']?.toString(),
+      ),
       'map_query': TextEditingController(text: branch['map_query']?.toString()),
-      'opening_hours_en':
-          TextEditingController(text: branch['opening_hours_en']?.toString()),
-      'opening_hours_ar':
-          TextEditingController(text: branch['opening_hours_ar']?.toString()),
+      'opening_hours_en': TextEditingController(
+        text: branch['opening_hours_en']?.toString(),
+      ),
+      'opening_hours_ar': TextEditingController(
+        text: branch['opening_hours_ar']?.toString(),
+      ),
     };
     var active = branch['is_active'] == true;
     final values = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (context) => StatefulBuilder(
-          builder: (context, setDialogState) => AlertDialog(
-                title:
-                    Text(context.l10n.isArabic ? 'تعديل الفرع' : 'Edit branch'),
-                content: SizedBox(
-                  width: 520,
-                  child: SingleChildScrollView(
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      for (final entry in fields.entries)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: TextField(
-                              controller: entry.value,
-                              decoration: InputDecoration(
-                                  labelText: _branchFieldLabel(
-                                      entry.key, context.l10n.isArabic))),
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(context.l10n.isArabic ? 'تعديل الفرع' : 'Edit branch'),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final entry in fields.entries)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: TextField(
+                        controller: entry.value,
+                        decoration: InputDecoration(
+                          labelText: _branchFieldLabel(
+                            entry.key,
+                            context.l10n.isArabic,
+                          ),
                         ),
-                      SwitchListTile(
-                          title: Text(context.l10n.isArabic
-                              ? 'فرع نشط'
-                              : 'Branch active'),
-                          value: active,
-                          onChanged: (v) => setDialogState(() => active = v)),
-                    ]),
+                      ),
+                    ),
+                  SwitchListTile(
+                    title: Text(
+                      context.l10n.isArabic ? 'فرع نشط' : 'Branch active',
+                    ),
+                    value: active,
+                    onChanged: (v) => setDialogState(() => active = v),
                   ),
-                ),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text(context.l10n.isArabic ? 'إلغاء' : 'Cancel')),
-                  FilledButton(
-                      onPressed: () => Navigator.pop(context, {
-                            ...fields.map((key, value) =>
-                                MapEntry(key, value.text.trim())),
-                            'is_active': active
-                          }),
-                      child: Text(context.l10n.isArabic ? 'حفظ' : 'Save')),
                 ],
-              )),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(context.l10n.isArabic ? 'إلغاء' : 'Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, {
+                ...fields.map((key, value) => MapEntry(key, value.text.trim())),
+                'is_active': active,
+              }),
+              child: Text(context.l10n.isArabic ? 'حفظ' : 'Save'),
+            ),
+          ],
+        ),
+      ),
     );
     _disposeAfterDialog(fields.values);
     if (values == null) return;
@@ -1658,12 +1794,13 @@ class _BranchesTabState extends State<_BranchesTab> {
         final branches = snapshot.data ?? [];
         if (branches.isEmpty)
           return _EmptyPanel(
-              icon: Icons.storefront_outlined,
-              title: ar ? 'لا توجد فروع' : 'No branches',
-              message: ar
-                  ? 'أضف الفروع في قاعدة البيانات أولاً.'
-                  : 'Add branches to the database first.',
-              onRefresh: _reload);
+            icon: Icons.storefront_outlined,
+            title: ar ? 'لا توجد فروع' : 'No branches',
+            message: ar
+                ? 'أضف الفروع في قاعدة البيانات أولاً.'
+                : 'Add branches to the database first.',
+            onRefresh: _reload,
+          );
         return RefreshIndicator(
           onRefresh: () async => _reload(),
           child: ListView.builder(
@@ -1676,17 +1813,22 @@ class _BranchesTabState extends State<_BranchesTab> {
               return Card(
                 child: ListTile(
                   leading: CircleAvatar(
-                      child: Icon(branch['is_active'] == true
+                    child: Icon(
+                      branch['is_active'] == true
                           ? Icons.storefront_rounded
-                          : Icons.store_outlined)),
+                          : Icons.store_outlined,
+                    ),
+                  ),
                   title: Text(_localized(branch, 'name', ar)),
                   subtitle: Text(
-                      '${_localized(branch, 'address', ar)}\n${branch['phone'] ?? ''} · $hours'),
+                    '${_localized(branch, 'address', ar)}\n${branch['phone'] ?? ''} · $hours',
+                  ),
                   isThreeLine: true,
                   trailing: IconButton(
-                      onPressed: () => _edit(branch),
-                      icon: const Icon(Icons.edit_outlined),
-                      tooltip: ar ? 'تعديل' : 'Edit'),
+                    onPressed: () => _edit(branch),
+                    icon: const Icon(Icons.edit_outlined),
+                    tooltip: ar ? 'تعديل' : 'Edit',
+                  ),
                   onTap: () => _edit(branch),
                 ),
               );
@@ -1699,7 +1841,8 @@ class _BranchesTabState extends State<_BranchesTab> {
 }
 
 String _branchFieldLabel(String key, bool ar) {
-  final en = const {
+  final en =
+      const {
         'name_en': 'Name (English)',
         'name_ar': 'Name (Arabic)',
         'address_en': 'Address (English)',
@@ -1711,7 +1854,8 @@ String _branchFieldLabel(String key, bool ar) {
         'opening_hours_ar': 'Hours (Arabic)',
       }[key] ??
       key;
-  final arabic = const {
+  final arabic =
+      const {
         'name_en': 'الاسم بالإنجليزية',
         'name_ar': 'الاسم بالعربية',
         'address_en': 'العنوان بالإنجليزية',
@@ -1733,29 +1877,33 @@ class _ErrorPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.cloud_off_outlined, size: 42),
-            const SizedBox(height: 12),
-            Text(_friendlyError(error), textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-                onPressed: onRetry,
-                icon: const Icon(Icons.refresh),
-                label:
-                    Text(context.l10n.isArabic ? 'إعادة المحاولة' : 'Retry')),
-          ]),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.cloud_off_outlined, size: 42),
+          const SizedBox(height: 12),
+          Text(_friendlyError(error), textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh),
+            label: Text(context.l10n.isArabic ? 'إعادة المحاولة' : 'Retry'),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _EmptyPanel extends StatelessWidget {
-  const _EmptyPanel(
-      {required this.icon,
-      required this.title,
-      required this.message,
-      required this.onRefresh});
+  const _EmptyPanel({
+    required this.icon,
+    required this.title,
+    required this.message,
+    required this.onRefresh,
+  });
   final IconData icon;
   final String title;
   final String message;
@@ -1763,47 +1911,58 @@ class _EmptyPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: 84,
-              height: 84,
-              decoration: BoxDecoration(
-                color: Theme.of(context)
-                    .colorScheme
-                    .primary
-                    .withValues(alpha: 0.09),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon,
-                  size: 40, color: Theme.of(context).colorScheme.primary),
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 84,
+            height: 84,
+            decoration: BoxDecoration(
+              color: Theme.of(
+                context,
+              ).colorScheme.primary.withValues(alpha: 0.09),
+              shape: BoxShape.circle,
             ),
-            const SizedBox(height: 12),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 360),
-              child: Text(title,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleLarge),
+            child: Icon(
+              icon,
+              size: 40,
+              color: Theme.of(context).colorScheme.primary,
             ),
-            const SizedBox(height: 6),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 380),
-              child: Text(message,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium),
+          ),
+          const SizedBox(height: 12),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge,
             ),
-            const SizedBox(height: 12),
-            IconButton(
-                onPressed: onRefresh,
-                icon: const Icon(Icons.refresh_rounded),
-                tooltip: context.l10n.isArabic ? 'تحديث' : 'Refresh'),
-          ]),
-        ),
-      );
+          ),
+          const SizedBox(height: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Text(
+              message,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+          const SizedBox(height: 12),
+          IconButton(
+            onPressed: onRefresh,
+            icon: const Icon(Icons.refresh_rounded),
+            tooltip: context.l10n.isArabic ? 'تحديث' : 'Refresh',
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 void _showError(BuildContext context, Object error) {
-  ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(_friendlyError(error))));
+  ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(_friendlyError(error))));
 }

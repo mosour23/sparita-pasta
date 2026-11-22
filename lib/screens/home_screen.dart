@@ -32,8 +32,48 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen>
+    with SingleTickerProviderStateMixin {
   String? _selectedCategoryId;
+  late final AnimationController _entranceController;
+
+  @override
+  void initState() {
+    super.initState();
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1350),
+    )..forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.of(context).disableAnimations) {
+      _entranceController.value = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _entranceController.dispose();
+    super.dispose();
+  }
+
+  Widget _enter(int order, Widget child) {
+    final start = order * 0.105;
+    final progress = ((_entranceController.value - start) / 0.5)
+        .clamp(0.0, 1.0)
+        .toDouble();
+    final eased = Curves.easeOutCubic.transform(progress);
+    return Opacity(
+      opacity: eased,
+      child: Transform.translate(
+        offset: Offset(0, 16 * (1 - eased)),
+        child: child,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,13 +81,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final catalog = context.watch<CatalogProvider>();
     final List<CategoryModel> categories = catalog.categories;
     final List<FoodItemModel> allItems = catalog.items;
-    final List<FoodItemModel> chefPicks =
-        allItems.where((item) => item.isFeatured).toList();
+    final List<FoodItemModel> chefPicks = allItems
+        .where((item) => item.isFeatured)
+        .toList();
     final List<FoodItemModel> popularItems = _selectedCategoryId == null
         ? allItems
         : allItems
-            .where((item) => item.categoryId == _selectedCategoryId)
-            .toList();
+              .where((item) => item.categoryId == _selectedCategoryId)
+              .toList();
     final int cartItemCount = context.watch<CartProvider>().itemCount;
 
     return Scaffold(
@@ -87,7 +128,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(width: 8),
           IconButton(
             onPressed: () => Navigator.of(context).pushNamed('/admin'),
-            tooltip: 'Restaurant admin',
+            tooltip: context.l10n.text('Restaurant admin'),
             icon: const Icon(Icons.admin_panel_settings_outlined),
           ),
           const SizedBox(width: 16),
@@ -101,15 +142,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                   child: MaterialBanner(
-                    content: Text(context.l10n.isArabic
-                        ? 'تعذر تحميل القائمة؛ يتم عرض بيانات تجريبية.'
-                        : 'Could not load the live menu; showing demo items.'),
+                    content: Text(
+                      context.l10n.isArabic
+                          ? 'تعذر تحميل القائمة؛ يتم عرض بيانات تجريبية.'
+                          : 'Could not load the live menu; showing demo items.',
+                    ),
                     leading: const Icon(Icons.cloud_off_outlined),
                     actions: [
                       TextButton(
                         onPressed: catalog.load,
                         child: Text(
-                            context.l10n.isArabic ? 'إعادة المحاولة' : 'Retry'),
+                          context.l10n.isArabic ? 'إعادة المحاولة' : 'Retry',
+                        ),
                       ),
                     ],
                   ),
@@ -118,9 +162,12 @@ class _HomeScreenState extends State<HomeScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-                child: Text(
-                  context.l10n.text('What are you craving today?'),
-                  style: Theme.of(context).textTheme.headlineSmall,
+                child: _enter(
+                  0,
+                  Text(
+                    context.l10n.text('What are you craving today?'),
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
                 ),
               ),
             ),
@@ -129,31 +176,43 @@ class _HomeScreenState extends State<HomeScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _SearchField(
-                  onTap: () => Navigator.of(context).pushNamed('/search'),
+                child: _enter(
+                  1,
+                  _SearchField(
+                    onTap: () => Navigator.of(context).pushNamed('/search'),
+                  ),
                 ),
               ),
             ),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                child: Card(
-                  clipBehavior: Clip.antiAlias,
-                  child: ListTile(
-                    leading: const CircleAvatar(
-                      backgroundColor: Color(0x1AC73424),
-                      child: Icon(
-                        Icons.event_available_rounded,
-                        color: AppColors.primary,
+                child: _enter(
+                  2,
+                  Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      leading: const CircleAvatar(
+                        backgroundColor: Color(0x1AC73424),
+                        child: Icon(
+                          Icons.event_available_rounded,
+                          color: AppColors.primary,
+                        ),
                       ),
+                      title: Text(context.l10n.text('Book a Table')),
+                      subtitle: Text(
+                        context.l10n.text(
+                          'Choose your date, time, and party size.',
+                        ),
+                      ),
+                      trailing: Icon(
+                        context.l10n.isArabic
+                            ? Icons.chevron_left_rounded
+                            : Icons.chevron_right_rounded,
+                      ),
+                      onTap: () =>
+                          Navigator.of(context).pushNamed('/reservation'),
                     ),
-                    title: const Text('Book a Table'),
-                    subtitle: const Text(
-                      'Choose your date, time, and party size.',
-                    ),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () =>
-                        Navigator.of(context).pushNamed('/reservation'),
                   ),
                 ),
               ),
@@ -164,9 +223,12 @@ class _HomeScreenState extends State<HomeScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _SectionHeader(
-                  title: context.l10n.text('Categories'),
-                  onSeeAll: () => setState(() => _selectedCategoryId = null),
+                child: _enter(
+                  3,
+                  _SectionHeader(
+                    title: context.l10n.text('Categories'),
+                    onSeeAll: () => setState(() => _selectedCategoryId = null),
+                  ),
                 ),
               ),
             ),
@@ -174,11 +236,14 @@ class _HomeScreenState extends State<HomeScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: CategoryChipList(
-                  categories: categories,
-                  selectedCategoryId: _selectedCategoryId,
-                  onCategorySelected: (category) =>
-                      setState(() => _selectedCategoryId = category.id),
+                child: _enter(
+                  3,
+                  CategoryChipList(
+                    categories: categories,
+                    selectedCategoryId: _selectedCategoryId,
+                    onCategorySelected: (category) =>
+                        setState(() => _selectedCategoryId = category.id),
+                  ),
                 ),
               ),
             ),
@@ -187,9 +252,12 @@ class _HomeScreenState extends State<HomeScreen> {
             // Featured dishes follow search and category controls so the
             // full menu is quick to reach on first visit.
             SliverToBoxAdapter(
-              child: ChefPicksSection(
-                featuredItems: chefPicks,
-                onViewAll: () => Navigator.of(context).pushNamed('/search'),
+              child: _enter(
+                4,
+                ChefPicksSection(
+                  featuredItems: chefPicks,
+                  onViewAll: () => Navigator.of(context).pushNamed('/search'),
+                ),
               ),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: 26)),
@@ -198,9 +266,12 @@ class _HomeScreenState extends State<HomeScreen> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _SectionHeader(
-                  title: context.l10n.text('Menu Items'),
-                  onSeeAll: () => setState(() => _selectedCategoryId = null),
+                child: _enter(
+                  5,
+                  _SectionHeader(
+                    title: context.l10n.text('Menu Items'),
+                    onSeeAll: () => setState(() => _selectedCategoryId = null),
+                  ),
                 ),
               ),
             ),
@@ -305,10 +376,9 @@ class _SearchField extends StatelessWidget {
               const SizedBox(width: 10),
               Text(
                 context.l10n.text('Search dishes, categories...'),
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
-                    ?.copyWith(color: AppColors.subtle),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: AppColors.subtle),
               ),
             ],
           ),
@@ -334,39 +404,60 @@ class _CartButton extends StatelessWidget {
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: () => Navigator.of(context).pushNamed('/cart'),
-            child: Container(
-              padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.subtle.withOpacity(0.35)),
-              ),
-              child: const Icon(Icons.shopping_bag_outlined,
-                  color: AppColors.secondary, size: 22),
-            ),
-          ),
-        ),
-        if (itemCount > 0)
-          Positioned(
-            right: -2,
-            top: -4,
-            child: Container(
-              constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              decoration: const BoxDecoration(
-                color: AppColors.primary,
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                '$itemCount',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
+            child: Semantics(
+              button: true,
+              label: context.l10n.text('Open cart'),
+              child: Container(
+                padding: const EdgeInsets.all(11),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.subtle.withOpacity(0.35)),
+                ),
+                child: const Icon(
+                  Icons.shopping_bag_outlined,
+                  color: AppColors.secondary,
+                  size: 22,
                 ),
               ),
             ),
           ),
+        ),
+        PositionedDirectional(
+          end: -2,
+          top: -4,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            switchInCurve: Curves.easeOutBack,
+            switchOutCurve: Curves.easeIn,
+            transitionBuilder: (child, animation) => ScaleTransition(
+              scale: animation,
+              child: FadeTransition(opacity: animation, child: child),
+            ),
+            child: itemCount > 0
+                ? Container(
+                    key: ValueKey(itemCount),
+                    constraints: const BoxConstraints(
+                      minWidth: 18,
+                      minHeight: 18,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    decoration: const BoxDecoration(
+                      color: AppColors.primary,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      '$itemCount',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(key: ValueKey('empty-cart-badge')),
+          ),
+        ),
       ],
     );
   }

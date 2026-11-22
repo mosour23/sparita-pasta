@@ -14,7 +14,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(HomeScreen), findsOneWidget);
-    expect(find.byTooltip('Restaurant admin'), findsOneWidget);
-    expect(find.text('What are you craving today?'), findsOneWidget);
+    expect(find.byTooltip('إدارة المطعم'), findsOneWidget);
+    expect(find.text('ما الذي تشتهيه اليوم؟'), findsOneWidget);
   });
 }

@@ -1,21 +1,34 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:restaurant_ordering_app/data/admin_repository.dart';
+import 'package:restaurant_ordering_app/l10n/app_localizations.dart';
 import 'package:restaurant_ordering_app/screens/reservation_screen.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('reservation form saves selections to local admin state',
-      (tester) async {
+  testWidgets('reservation form saves selections to local admin state', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(952, 845);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      const MaterialApp(home: ReservationScreen()),
+      MaterialApp(
+        locale: const Locale('en', 'SA'),
+        supportedLocales: const [Locale('en', 'SA')],
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+        ],
+        home: const ReservationScreen(),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -51,8 +64,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Reservation saved'), findsOneWidget);
-    expect(find.text('Number of Guests: 3'), findsOneWidget);
-    expect(find.text('Family Section (Privacy): Requested'), findsOneWidget);
+    expect(find.textContaining('Number of Guests: 3'), findsOneWidget);
+    expect(
+      find.textContaining('Family Section (Privacy): Requested'),
+      findsOneWidget,
+    );
     expect(
       find.textContaining('Saved to Admin > Reservations'),
       findsOneWidget,

@@ -34,15 +34,19 @@ class ChefPicksSection extends StatelessWidget {
               Expanded(
                 child: Row(
                   children: [
-                    const Text('🔥', style: TextStyle(fontSize: 24)),
+                    const Icon(
+                      Icons.local_fire_department_rounded,
+                      color: AppColors.primary,
+                      size: 24,
+                    ),
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
                         context.l10n.text("Chef's Picks"),
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primary,
-                            ),
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -51,11 +55,11 @@ class ChefPicksSection extends StatelessWidget {
                 ),
               ),
               if (onViewAll != null)
-                GestureDetector(
-                  onTap: onViewAll,
+                TextButton(
+                  onPressed: onViewAll,
                   child: Text(
                     context.l10n.text('See all'),
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w600,
                       fontSize: 13,
@@ -73,9 +77,8 @@ class ChefPicksSection extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             itemCount: featuredItems.length,
             separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (context, index) => _FlashDealCard(
-              item: featuredItems[index],
-            ),
+            itemBuilder: (context, index) =>
+                _FlashDealCard(item: featuredItems[index]),
           ),
         ),
       ],
@@ -98,10 +101,7 @@ class _FlashDealCard extends StatelessWidget {
         elevation: 4,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-            color: AppColors.primary.withOpacity(0.3),
-            width: 2,
-          ),
+          side: BorderSide(color: AppColors.primary.withOpacity(0.3), width: 2),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -128,11 +128,11 @@ class _FlashDealCard extends StatelessWidget {
                         context.l10n.text(
                           item.localizedName(context.l10n.isArabic),
                         ),
-                        style:
-                            Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.textPrimary,
-                                ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
+                            ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -144,9 +144,9 @@ class _FlashDealCard extends StatelessWidget {
                           item.localizedDescription(context.l10n.isArabic),
                         ),
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.textMuted,
-                            ),
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textMuted,
+                        ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -161,9 +161,7 @@ class _FlashDealCard extends StatelessWidget {
                               item.price,
                               arabic: context.l10n.isArabic,
                             ),
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
+                            style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(
                                   color: AppColors.secondary,
                                   fontWeight: FontWeight.w700,

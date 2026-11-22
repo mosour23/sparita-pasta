@@ -11,10 +11,13 @@ import 'package:restaurant_ordering_app/widgets/food_item_options_sheet.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(
+    () => SharedPreferences.setMockInitialValues({'app_language_v2': 'en'}),
+  );
 
-  testWidgets('soft drinks do not show food extras or allergen warnings',
-      (tester) async {
+  testWidgets('soft drinks do not show food extras or allergen warnings', (
+    tester,
+  ) async {
     await tester.pumpWidget(const RestaurantApp());
     await tester.pumpAndSettle();
 
@@ -28,15 +31,21 @@ void main() {
     expect(find.text('Optional extras'), findsNothing);
     expect(find.text('Extra cheese'), findsNothing);
     expect(
-        find.text(
-            'Sample options for this demo. Availability and extra prices must be confirmed by the restaurant.'),
-        findsNothing);
+      find.text(
+        'Sample options for this demo. Availability and extra prices must be confirmed by the restaurant.',
+      ),
+      findsNothing,
+    );
     expect(
-        find.text('Allergen information is not available yet.'), findsNothing);
+      find.text('Allergen information is not available yet.'),
+      findsNothing,
+    );
     expect(
-        find.text(
-            'Please contact the restaurant directly before ordering if you have an allergy.'),
-        findsNothing);
+      find.text(
+        'Please contact the restaurant directly before ordering if you have an allergy.',
+      ),
+      findsNothing,
+    );
     expect(find.textContaining('Add to Cart'), findsOneWidget);
 
     await tester.tap(find.textContaining('Add to Cart'));
@@ -49,8 +58,9 @@ void main() {
     expect(cart.items.single.total, pepsi.price);
   });
 
-  testWidgets('Home has a dedicated icon that opens Restaurant admin',
-      (tester) async {
+  testWidgets('Home has a dedicated icon that opens Restaurant admin', (
+    tester,
+  ) async {
     await tester.pumpWidget(const RestaurantApp());
     await tester.pumpAndSettle();
 

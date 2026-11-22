@@ -13,10 +13,13 @@ import 'package:restaurant_ordering_app/screens/payment_screen.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(
+    () => SharedPreferences.setMockInitialValues({'app_language_v2': 'en'}),
+  );
 
-  testWidgets('Cash on Delivery saves the order and returns Home',
-      (tester) async {
+  testWidgets('Cash on Delivery saves the order and returns Home', (
+    tester,
+  ) async {
     await _openCheckout(tester, 'Cash Customer');
     await _submitOrder(tester, paymentMethod: 'Cash on Delivery');
 
@@ -25,8 +28,9 @@ void main() {
     expect(order['payment_method'], 'Cash on Delivery');
     expect(order['total_sar'], greaterThan(0));
     expect(order['status'], 'pending');
-    final items =
-        await AdminRepository.demo().orderItems(order['id'] as String);
+    final items = await AdminRepository.demo().orderItems(
+      order['id'] as String,
+    );
     expect(items, hasLength(1));
     expect(items.single['quantity'], 1);
 
@@ -35,33 +39,36 @@ void main() {
     await _openAdminAndCheckOrder(tester, order);
   });
 
-  testWidgets('Visa / Mastercard opens payment, saves order, and returns Home',
-      (tester) async {
-    await _openCheckout(tester, 'Card Customer');
-    await _submitOrder(tester, paymentMethod: 'Visa / Mastercard');
+  testWidgets(
+    'Visa / Mastercard opens payment, saves order, and returns Home',
+    (tester) async {
+      await _openCheckout(tester, 'Card Customer');
+      await _submitOrder(tester, paymentMethod: 'Visa / Mastercard');
 
-    expect(find.byType(PaymentScreen), findsOneWidget);
-    expect(find.byType(TextField), findsNWidgets(3));
-    await tester.enterText(find.byType(TextField).at(0), '1234567890123');
-    await tester.enterText(find.byType(TextField).at(1), '12/30');
-    await tester.enterText(find.byType(TextField).at(2), '123');
-    await tester.tap(find.text('Pay & Confirm Order'));
-    await _pumpUntilFound(tester, find.text('Order confirmed'));
+      expect(find.byType(PaymentScreen), findsOneWidget);
+      expect(find.byType(TextField), findsNWidgets(3));
+      await tester.enterText(find.byType(TextField).at(0), '1234567890123');
+      await tester.enterText(find.byType(TextField).at(1), '12/30');
+      await tester.enterText(find.byType(TextField).at(2), '123');
+      await tester.tap(find.text('Pay & Confirm Order'));
+      await _pumpUntilFound(tester, find.text('Order confirmed'));
 
-    expect(find.text('Order confirmed'), findsOneWidget);
-    final order = await _orderForCustomer('Card Customer');
-    expect(order['payment_method'], 'Visa / Mastercard');
-    expect(order.containsKey('card_number'), isFalse);
-    expect(order.containsKey('expiry_date'), isFalse);
-    expect(order.containsKey('cvv'), isFalse);
-    final items =
-        await AdminRepository.demo().orderItems(order['id'] as String);
-    expect(items, hasLength(1));
+      expect(find.text('Order confirmed'), findsOneWidget);
+      final order = await _orderForCustomer('Card Customer');
+      expect(order['payment_method'], 'Visa / Mastercard');
+      expect(order.containsKey('card_number'), isFalse);
+      expect(order.containsKey('expiry_date'), isFalse);
+      expect(order.containsKey('cvv'), isFalse);
+      final items = await AdminRepository.demo().orderItems(
+        order['id'] as String,
+      );
+      expect(items, hasLength(1));
 
-    await tester.tap(find.text('Back to Home'));
-    await tester.pumpAndSettle();
-    await _openAdminAndCheckOrder(tester, order);
-  });
+      await tester.tap(find.text('Back to Home'));
+      await tester.pumpAndSettle();
+      await _openAdminAndCheckOrder(tester, order);
+    },
+  );
 }
 
 Future<void> _pumpUntilFound(WidgetTester tester, Finder finder) async {
@@ -76,8 +83,10 @@ Future<void> _openCheckout(WidgetTester tester, String customerName) async {
   await tester.pumpAndSettle();
 
   final homeContext = tester.element(find.byType(HomeScreen));
-  Provider.of<CartProvider>(homeContext, listen: false)
-      .addItem(FoodItemModel.mockPopular().first);
+  Provider.of<CartProvider>(
+    homeContext,
+    listen: false,
+  ).addItem(FoodItemModel.mockPopular().first);
   Navigator.of(homeContext).pushNamed('/checkout');
   await tester.pumpAndSettle();
 
