@@ -62,16 +62,22 @@ class _HomeScreenState extends State<HomeScreen>
 
   Widget _enter(int order, Widget child) {
     final start = order * 0.105;
-    final progress = ((_entranceController.value - start) / 0.5)
-        .clamp(0.0, 1.0)
-        .toDouble();
-    final eased = Curves.easeOutCubic.transform(progress);
-    return Opacity(
-      opacity: eased,
-      child: Transform.translate(
-        offset: Offset(0, 16 * (1 - eased)),
-        child: child,
-      ),
+    return AnimatedBuilder(
+      animation: _entranceController,
+      child: child,
+      builder: (context, animatedChild) {
+        final progress = ((_entranceController.value - start) / 0.5)
+            .clamp(0.0, 1.0)
+            .toDouble();
+        final eased = Curves.easeOutCubic.transform(progress);
+        return Opacity(
+          opacity: eased,
+          child: Transform.translate(
+            offset: Offset(0, 16 * (1 - eased)),
+            child: animatedChild,
+          ),
+        );
+      },
     );
   }
 
