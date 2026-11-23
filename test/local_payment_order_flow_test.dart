@@ -47,6 +47,11 @@ void main() {
 
       expect(find.byType(PaymentScreen), findsOneWidget);
       expect(find.byType(TextField), findsNWidgets(3));
+      final paymentViewport = find.descendant(
+        of: find.byType(PaymentScreen),
+        matching: find.byType(SingleChildScrollView),
+      );
+      expect(tester.getSize(paymentViewport).height, greaterThan(0));
       await tester.enterText(find.byType(TextField).at(0), '1234567890123');
       await tester.enterText(find.byType(TextField).at(1), '12/30');
       await tester.enterText(find.byType(TextField).at(2), '123');

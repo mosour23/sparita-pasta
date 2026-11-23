@@ -176,6 +176,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       'Apple Pay',
       'Google Pay',
     }.contains(_paymentMethod)) {
+      FocusScope.of(context).unfocus();
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
           builder: (_) => PaymentScreen(order: order, items: orderItems),
