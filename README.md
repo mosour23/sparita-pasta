@@ -1,4 +1,4 @@
-# restaurant_app
+# restaurant_ordering_app
 
 A new Flutter project.
 

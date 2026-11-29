@@ -1,6 +1,3 @@
-import 'package:flutter/material.dart';
-
-@immutable
 class Reservation {
   const Reservation({
     required this.id,
@@ -8,7 +5,7 @@ class Reservation {
     required this.time,
     required this.guests,
     required this.isFamilySection,
-    this.status = 'Pending',
+    this.status = 'pending',
   });
 
   final String id;
@@ -18,12 +15,12 @@ class Reservation {
   final bool isFamilySection;
   final String status;
 
-  Reservation copyWith({String? status}) => Reservation(
-        id: id,
-        date: date,
-        time: time,
-        guests: guests,
-        isFamilySection: isFamilySection,
-        status: status ?? this.status,
-      );
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'date': date.toIso8601String(),
+        'time': time,
+        'guests': guests,
+        'is_family_section': isFamilySection,
+        'status': status,
+      };
 }

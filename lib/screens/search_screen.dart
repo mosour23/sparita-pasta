@@ -56,17 +56,16 @@ class _SearchScreenState extends State<SearchScreen> {
         : items.take(5).toList();
 
     return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.text('Search dishes'))),
+      appBar: AppBar(title: const Text('Search dishes')),
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
             child: TextField(
               controller: _controller,
-              autofocus: true,
               onChanged: _search,
               decoration: InputDecoration(
-                hintText: context.l10n.text('Search by dish name'),
+                hintText: 'Search by dish name',
                 prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: _controller.text.isEmpty
                     ? null
@@ -89,11 +88,9 @@ class _SearchScreenState extends State<SearchScreen> {
           Expanded(
             child: normalizedQuery.isEmpty
                 ? popularItems.isEmpty
-                      ? Center(
+                      ? const Center(
                           child: Text(
-                            context.l10n.text(
-                              'Popular items will appear here when the menu is available.',
-                            ),
+                            'Popular items will appear here when the menu is available.',
                             textAlign: TextAlign.center,
                           ),
                         )
@@ -107,14 +104,14 @@ class _SearchScreenState extends State<SearchScreen> {
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 4),
                                 child: Text(
-                                  context.l10n.text('Popular Items'),
+                                  'Popular Items',
                                   style: Theme.of(context).textTheme.titleLarge,
                                 ),
                               );
                             }
                             return PopularItemCard(
                               item: popularItems[index - 1],
-                              englishOnly: false,
+                              englishOnly: true,
                             );
                           },
                         )
@@ -140,15 +137,13 @@ class _SearchScreenState extends State<SearchScreen> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            context.l10n.text('No dishes found'),
+                            'No dishes found',
                             style: Theme.of(context).textTheme.titleLarge,
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            context.l10n.text(
-                              'Try another dish name or check your spelling.',
-                            ),
+                            'Try another dish name or check your spelling.',
                             style: Theme.of(context).textTheme.bodyMedium,
                             textAlign: TextAlign.center,
                           ),
@@ -162,7 +157,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     separatorBuilder: (_, __) => const SizedBox(height: 12),
                     itemBuilder: (context, index) => PopularItemCard(
                       item: results[index],
-                      englishOnly: false,
+                      englishOnly: true,
                     ),
                   ),
           ),

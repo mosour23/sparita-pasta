@@ -1,7 +1,9 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../l10n/app_localizations.dart';
 import '../providers/cart_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/saudi_formatters.dart';
@@ -37,91 +39,115 @@ class _CartScreenState extends State<CartScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.text('Your Cart'))),
-      body: Consumer<CartProvider>(
-        builder: (context, cart, child) => cart.items.isEmpty
-            ? const _EmptyCart()
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-                children: [
-                  ...cart.items.map(
-                    (line) => _CartLine(
-                      line: line,
-                      notesController: _controllerFor(line),
-                      onQuantityChanged: (quantity) =>
-                          cart.updateQuantity(line.cartKey, quantity),
-                      onNotesChanged: (notes) =>
-                          cart.updateSpecialInstructions(line.cartKey, notes),
-                      onRemove: () => cart.removeItem(line.cartKey),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    context.l10n.text('Kitchen Notes / Special Instructions'),
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _orderNotesController,
-                    minLines: 3,
-                    maxLines: 5,
-                    onChanged: cart.updateOrderNotes,
-                    decoration: InputDecoration(
-                      hintText: context.l10n.text('No onions, extra spicy'),
-                      alignLabelWithHint: true,
-                      prefixIcon: Icon(Icons.edit_note_rounded),
-                    ),
-                  ),
-                ],
-              ),
-      ),
-      bottomNavigationBar: Consumer<CartProvider>(
-        builder: (context, cart, child) => cart.items.isEmpty
-            ? const SizedBox.shrink()
-            : Material(
-                elevation: 8,
-                color: Theme.of(context).scaffoldBackgroundColor,
-                child: SafeArea(
-                  minimum: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            context.l10n.text('Total Price'),
-                            style: Theme.of(context).textTheme.titleLarge,
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Your Cart')),
+        body: Consumer<CartProvider>(
+          builder: (context, cart, child) => cart.items.isEmpty
+              ? const _EmptyCart()
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                  children: [
+                    ...cart.items.map((line) => _CartLine(
+                          line: line,
+                          notesController: _controllerFor(line),
+                          onQuantityChanged: (quantity) =>
+                              cart.updateQuantity(line.cartKey, quantity),
+                          onNotesChanged: (notes) =>
+                              cart.updateSpecialInstructions(
+                            line.cartKey,
+                            notes,
                           ),
-                          Text(
-                            SaudiFormatters.formatSar(
-                              cart.total,
-                              arabic: context.l10n.isArabic,
-                            ),
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(color: AppColors.secondary),
-                          ),
-                        ],
+                          onRemove: () => cart.removeItem(line.cartKey),
+                        )),
+                    const SizedBox(height: 12),
+                    Text('Kitchen Notes / Special Instructions',
+                        style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _orderNotesController,
+                      minLines: 3,
+                      maxLines: 5,
+                      onChanged: cart.updateOrderNotes,
+                      decoration: InputDecoration(
+                        hintText: 'No onions, extra spicy',
+                        alignLabelWithHint: true,
+                        prefixIcon: Icon(Icons.edit_note_rounded),
                       ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          onPressed: () =>
-                              Navigator.of(context).pushNamed('/checkout'),
-                          icon: Icon(
-                            context.l10n.isArabic
-                                ? Icons.arrow_back_rounded
-                                : Icons.arrow_forward_rounded,
-                          ),
-                          label: Text(context.l10n.text('Proceed to Checkout')),
+                    ),
+                  ],
+                ),
+        ),
+        bottomNavigationBar: Consumer<CartProvider>(
+          builder: (context, cart, child) => cart.items.isEmpty
+              ? const SizedBox.shrink()
+              : ClipRRect(
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(20)),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.7),
+                        border: Border(
+                          top: BorderSide(color: Colors.white.withOpacity(0.8)),
                         ),
                       ),
-                    ],
+                      child: SafeArea(
+                        minimum: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text('Total Price',
+                                    style:
+                                        Theme.of(context).textTheme.titleLarge),
+                                Text(
+                                  SaudiFormatters.formatSar(
+                                    cart.total,
+                                    arabic: false,
+                                  ),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleLarge
+                                      ?.copyWith(color: AppColors.secondary),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Container(
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Theme.of(context)
+                                        .primaryColor
+                                        .withOpacity(0.3),
+                                    blurRadius: 24,
+                                    offset: const Offset(0, 8),
+                                  ),
+                                ],
+                              ),
+                              child: ElevatedButton.icon(
+                                onPressed: () {
+                                  HapticFeedback.mediumImpact();
+                                  Navigator.of(context).pushNamed('/checkout');
+                                },
+                                icon: const Icon(Icons.arrow_forward_rounded),
+                                label: const Text('Proceed to Checkout'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
+        ),
       ),
     );
   }
@@ -154,7 +180,7 @@ class _CartLine extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(16),
                   child: FoodItemImage(
                     assetPath: line.item.imageAsset,
                     networkUrl: line.item.imageUrl,
@@ -168,24 +194,26 @@ class _CartLine extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        context.l10n.text(
-                          line.item.localizedName(context.l10n.isArabic),
-                        ),
-                        style: Theme.of(context).textTheme.titleMedium,
+                        line.item.name,
+                        style:
+                            Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        context.l10n.text(
-                          line.item.localizedDescription(context.l10n.isArabic),
-                        ),
-                        style: Theme.of(context).textTheme.bodyMedium,
+                        line.item.description,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: Colors.grey[600],
+                              height: 1.4,
+                            ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                       if (line.selectedOptions.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         Text(
-                          '${context.l10n.text('Options')}: ${line.selectedOptions.map((option) => context.l10n.text(line.item.optionLabel(option, context.l10n.isArabic))).join(', ')}',
+                          'Options: ${line.selectedOptions.map((option) => line.item.optionLabel(option, false)).join(', ')}',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -193,7 +221,7 @@ class _CartLine extends StatelessWidget {
                       Text(
                         SaudiFormatters.formatSar(
                           line.unitPrice,
-                          arabic: context.l10n.isArabic,
+                          arabic: false,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -201,8 +229,10 @@ class _CartLine extends StatelessWidget {
                         children: [
                           _QuantityButton(
                             icon: Icons.remove,
-                            onPressed: () =>
-                                onQuantityChanged(line.quantity - 1),
+                            onPressed: () {
+                              HapticFeedback.lightImpact();
+                              onQuantityChanged(line.quantity - 1);
+                            },
                           ),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -210,13 +240,20 @@ class _CartLine extends StatelessWidget {
                           ),
                           _QuantityButton(
                             icon: Icons.add,
-                            onPressed: () =>
-                                onQuantityChanged(line.quantity + 1),
+                            onPressed: () {
+                              HapticFeedback.lightImpact();
+                              onQuantityChanged(line.quantity + 1);
+                            },
                           ),
                           const Spacer(),
                           IconButton(
                             onPressed: onRemove,
-                            tooltip: context.l10n.text('Remove item'),
+                            tooltip: 'Remove item',
+                            style: IconButton.styleFrom(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                            ),
                             icon: const Icon(Icons.delete_outline_rounded),
                           ),
                         ],
@@ -231,7 +268,7 @@ class _CartLine extends StatelessWidget {
               controller: notesController,
               onChanged: onNotesChanged,
               decoration: InputDecoration(
-                labelText: context.l10n.text('Special instructions'),
+                labelText: 'Special instructions',
                 prefixIcon: Icon(Icons.edit_note_rounded),
               ),
             ),
@@ -254,6 +291,11 @@ class _QuantityButton extends StatelessWidget {
       onPressed: onPressed,
       icon: Icon(icon, size: 18),
       visualDensity: VisualDensity.compact,
+      style: IconButton.styleFrom(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+      ),
     );
   }
 }
@@ -270,8 +312,10 @@ class _EmptyCart extends StatelessWidget {
           tween: Tween(begin: 0.94, end: 1),
           duration: const Duration(milliseconds: 360),
           curve: Curves.easeOutCubic,
-          builder: (context, scale, child) =>
-              Transform.scale(scale: scale, child: child),
+          builder: (context, scale, child) => Transform.scale(
+            scale: scale,
+            child: child,
+          ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: Card(
@@ -287,23 +331,16 @@ class _EmptyCart extends StatelessWidget {
                         color: AppColors.primary.withValues(alpha: 0.1),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
-                        Icons.shopping_bag_outlined,
-                        size: 38,
-                        color: AppColors.primary,
-                      ),
+                      child: const Icon(Icons.shopping_bag_outlined,
+                          size: 38, color: AppColors.primary),
                     ),
                     const SizedBox(height: 18),
-                    Text(
-                      context.l10n.text('Your cart is empty'),
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
+                    Text('Your cart is empty',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleLarge),
                     const SizedBox(height: 8),
                     Text(
-                      context.l10n.text(
-                        'Add something delicious from the menu and it will appear here.',
-                      ),
+                      'Add something delicious from the menu and it will appear here.',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
@@ -311,7 +348,7 @@ class _EmptyCart extends StatelessWidget {
                     FilledButton.icon(
                       onPressed: () => Navigator.of(context).pop(),
                       icon: const Icon(Icons.restaurant_menu_rounded),
-                      label: Text(context.l10n.text('Browse Menu')),
+                      label: const Text('Browse Menu'),
                     ),
                   ],
                 ),

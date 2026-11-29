@@ -1,0 +1,77 @@
+appId: com.example.restaurant_ordering_app
+---
+- launchApp:
+    clearState: true
+
+# 1. Home Screen Check
+- assertVisible: "What are you craving today?"
+- assertVisible: "Appetizers"
+- takeScreenshot: "01_home_en"
+
+# 2. Dish Details & Add to Cart
+- tapOn: "Caesar Salad"
+- assertVisible: "Optional extras"
+- tapOn: "Extra cheese"
+- takeScreenshot: "02_dish_details"
+- tapOn: "Add to Cart.*"
+
+# 3. Home with Floating Cart Bar Overlap Check
+- assertVisible: "View Cart"
+- scrollUntilVisible:
+    element: "Shanghai Chicken"
+    direction: DOWN
+- takeScreenshot: "03_home_with_cart_bar"
+
+# 4. Cart Screen Check
+- tapOn: "View Cart"
+- assertVisible: "Your Cart"
+- assertVisible: "Options: Extra cheese"
+- takeScreenshot: "04_cart_en"
+- tapOn: "Proceed to Checkout"
+
+# 5. Checkout Validation & Render Check
+- assertVisible: "Checkout"
+- assertVisible: "Place Order"
+- takeScreenshot: "05_checkout_loaded"
+
+# Test empty-submit guard (should stay on Checkout and show validation)
+- tapOn: "Place Order"
+- assertVisible: "Checkout"
+- takeScreenshot: "06_checkout_empty_guard"
+
+# Fill required fields and submit
+- scrollUntilVisible:
+    element: "Full name"
+    direction: DOWN
+- tapOn: "Full name"
+- inputText: "Test Customer"
+- tapOn: "Contact phone"
+- inputText: "0501234567"
+- tapOn: "Delivery address"
+- inputText: "Al-Nuqra, Hail"
+- hideKeyboard
+- tapOn: "Place Order"
+
+# 6. Order Confirmation Check
+- assertVisible: "Demo order saved"
+- assertVisible: "Test Customer"
+- assertVisible: "Al-Nuqra Branch"
+- takeScreenshot: "07_order_confirmation"
+- tapOn: "Back to Home"
+
+# 7. Reservation Tab (Verify Not Blank)
+- tapOn: "Reserve"
+- assertNotVisible: "OVERFLOWED BY"
+- takeScreenshot: "08_reservation_tab"
+
+# 8. Profile Tab (English & Arabic RTL Parity)
+- tapOn: "Profile"
+- assertVisible: "Al-Nuqra Branch"
+- takeScreenshot: "09_profile_en"
+
+# Switch to Arabic (RTL) and verify Home + Profile
+- tapOn: "العربية"
+- assertVisible: "ملف المطعم"
+- takeScreenshot: "10_profile_ar_rtl"
+- tapOn: "الرئيسية"
+- takeScreenshot: "11_home_ar_rtl"

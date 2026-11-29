@@ -24,6 +24,16 @@ class AppLocalizations {
   String availablePoints(int points) =>
       isArabic ? 'النقاط المتاحة: $points' : 'Available points: $points';
 
+  String loyaltyPointsAvailable(int points) => isArabic
+      ? 'لديك $points نقطة ولاء متاحة للاستبدال'
+      : 'You have $points Loyalty Points available to redeem';
+
+  String demoOrderConfirmation(String orderNumber, String total) => isArabic
+      ? 'تم حفظ الطلب التجريبي $orderNumber في إدارة المطعم > الطلبات.\n'
+            'الإجمالي: $total\n\nلم تتم معالجة أي دفعة.'
+      : 'Demo order $orderNumber was saved to Admin > Orders.\n'
+            'Total: $total\n\nNo payment was processed.';
+
   String pointsUntilReward(int points) => isArabic
       ? 'تبقّى $points نقطة للمكافأة التالية'
       : '$points pts to your next reward';
@@ -69,104 +79,10 @@ class AppLocalizations {
 
   static const Map<String, String> _arabic = {
     'Restaurant Ordering App': 'تطبيق طلب الطعام',
-    'Restaurant admin': 'إدارة المطعم',
-    'Open cart': 'فتح سلة التسوق',
-    'Book a Table': 'احجز طاولتك',
-    'Choose your date, time, and party size.':
-        'اختر التاريخ والوقت وعدد الضيوف.',
-    'Plan your visit': 'خطّط لزيارتك',
-    'Choose a date, time, and party size.': 'اختر التاريخ والوقت وعدد الضيوف.',
-    'Reservation Details': 'تفاصيل الحجز',
-    'Reserve a Table': 'حجز طاولة',
-    'SELECT RESERVATION DATE': 'اختر تاريخ الحجز',
-    'SELECT RESERVATION TIME': 'اختر وقت الحجز',
-    'Cancel': 'إلغاء',
-    'Select': 'اختيار',
-    'Change': 'تغيير',
-    'Date': 'التاريخ',
-    'Time': 'الوقت',
-    'Number of Guests': 'عدد الضيوف',
-    'Remove one guest': 'إزالة ضيف واحد',
-    'Add one guest': 'إضافة ضيف واحد',
-    'guest': 'ضيف',
-    'guests': 'ضيوف',
-    'Family Section (Privacy)': 'قسم العائلات (خصوصية)',
-    'Request seating in the private family section.':
-        'اطلب الجلوس في قسم العائلات الخاص.',
-    'Confirm Reservation': 'تأكيد الحجز',
-    'Reservation saved': 'تم حفظ الحجز',
-    'Requested': 'مطلوب',
-    'Not requested': 'غير مطلوب',
-    'Unable to save this demo reservation. Please try again.':
-        'تعذر حفظ الحجز التجريبي. يرجى المحاولة مرة أخرى.',
-    'Saved to Admin > Reservations for this app session. This demo request has not been sent to the restaurant.':
-        'حُفظ في إدارة المطعم > الحجوزات لهذه الجلسة. لم يُرسل هذا الطلب التجريبي إلى المطعم.',
-    'Done': 'تم',
-    'Payment': 'الدفع',
-    'Choose a payment method': 'اختر طريقة الدفع',
-    'Demo payment only': 'الدفع تجريبي فقط',
-    'Payment choices save a local demo order only. No real payment is processed. Do not enter real card details.':
-        'خيارات الدفع تحفظ طلبًا تجريبيًا على الجهاز فقط. لا تتم معالجة دفعة حقيقية. لا تُدخل بيانات بطاقتك الحقيقية.',
-    'Card details': 'بيانات البطاقة',
-    'Card Number': 'رقم البطاقة',
-    'Expiry Date (MM/YY)': 'تاريخ الانتهاء (شهر/سنة)',
-    'Enter a card number with 13 to 19 digits.':
-        'أدخل رقم بطاقة مكوّنًا من ١٣ إلى ١٩ رقمًا.',
-    'Enter the expiry date as MM/YY.': 'أدخل تاريخ الانتهاء بصيغة شهر/سنة.',
-    'Enter a 3 or 4 digit security code.':
-        'أدخل رمز تحقق مكوّنًا من ٣ أو ٤ أرقام.',
-    'Order total': 'إجمالي الطلب',
-    'Pay & Confirm Order': 'ادفع وأكّد الطلب',
-    'Confirm Order (Demo)': 'تأكيد الطلب (تجريبي)',
-    'Unable to save the demo order. Please try again.':
-        'تعذر حفظ الطلب التجريبي. يرجى المحاولة مرة أخرى.',
-    'Order confirmed': 'تم تأكيد الطلب',
-    'Demo order {number} was saved to Admin > Orders. Total: {total}. No payment was processed.':
-        'حُفظ الطلب التجريبي {number} في إدارة المطعم > الطلبات. الإجمالي: {total}. لم تتم أي عملية دفع.',
-    'No active branch is available.': 'لا يوجد فرع متاح حاليًا.',
-    'Cash on Delivery': 'الدفع عند الاستلام',
-    'Online payment demo': 'الدفع الإلكتروني (تجريبي)',
-    'Demo only. No real payment is processed.':
-        'للتجربة فقط. لا تتم معالجة أي دفعة حقيقية.',
-    'Promo Code / Coupon': 'رمز الخصم / القسيمة',
-    'Enter code': 'أدخل الرمز',
-    'Apply': 'تطبيق',
-    'DEMO10 applied: SAR 10 off this demo order.':
-        'تم تطبيق DEMO10: خصم ١٠ ريالات على هذا الطلب التجريبي.',
-    'Enter a promo code first.': 'أدخل رمز الخصم أولًا.',
-    'Invalid demo code. Try DEMO10.': 'الرمز التجريبي غير صحيح. جرّب DEMO10.',
-    'Use DEMO10 for SAR 10 off (demo only).':
-        'استخدم DEMO10 لخصم ١٠ ريالات (للتجربة فقط).',
-    'Promo code (DEMO10)': 'رمز الخصم (DEMO10)',
-    'Popular Items': 'الأكثر طلبًا',
-    'Popular items will appear here when the menu is available.':
-        'ستظهر الأصناف الأكثر طلبًا هنا عند توفر القائمة.',
-    'No dishes found': 'لم يتم العثور على أطباق',
-    'Try another dish name or check your spelling.':
-        'جرّب اسم طبق آخر أو تحقّق من كتابة الاسم.',
-    'Flash Deals & Offers': 'عروض وخصومات سريعة',
-    'FLASH': 'عرض سريع',
-    'Branch': 'الفرع',
-    'Pending': 'قيد الانتظار',
-    'Confirmed': 'مؤكد',
-    'Preparing': 'قيد التحضير',
-    'Ready': 'جاهز',
-    'Completed': 'مكتمل',
-    'Cancelled': 'ملغي',
-    'Family Section': 'قسم العائلات',
-    'Family Section not requested': 'لم يُطلب قسم العائلات',
-    'Address': 'العنوان',
-    'No reservations yet': 'لا توجد حجوزات حتى الآن',
-    'Customer bookings will appear here after they are submitted in the app.':
-        'ستظهر حجوزات العملاء هنا بعد إرسالها من التطبيق.',
-    'The menu item was saved, but gallery images need Supabase Storage before they can be shared with customers.':
-        'حُفظ الصنف، لكن مشاركة صور المعرض مع العملاء تتطلب إعداد تخزين Supabase.',
-    'Could not open the photo library.': 'تعذر فتح معرض الصور.',
-    'Name (English)': 'الاسم بالإنجليزية',
-    'Name (Arabic)': 'الاسم بالعربية',
-    'Label (English)': 'العنوان بالإنجليزية',
-    'Label (Arabic)': 'العنوان بالعربية',
-    'Extra price (SAR)': 'سعر الإضافة (ريال)',
+    'Home': 'الرئيسية',
+    'Menu': 'القائمة',
+    'Reserve': 'حجز',
+    'Profile': 'الملف الشخصي',
     'Sparita Pasta': 'سباريتا باستا',
     'What are you craving today?': 'ما الذي تشتهيه اليوم؟',
     'Restaurant profile and support': 'ملف المطعم والدعم',
@@ -176,8 +92,6 @@ class AppLocalizations {
     'Menu Items': 'أصناف القائمة',
     'No popular items in this category yet.':
         'لا توجد أطباق شائعة في هذه الفئة بعد.',
-    'Add something delicious from the menu and it will appear here.':
-        'أضف صنفًا شهيًا من القائمة وسيظهر هنا.',
     'See all': 'عرض الكل',
     "Chef's Picks": 'مختارات الشيف',
     "CHEF'S PICK": 'اختيار الشيف',
@@ -209,7 +123,9 @@ class AppLocalizations {
     'Contact phone': 'رقم التواصل',
     'Delivery address': 'عنوان التوصيل',
     'Delivery fee': 'رسوم التوصيل',
-    'Not configured (excluded)': 'غير محددة (مستثناة)',
+    'No delivery fee is calculated for this demo.':
+        'لا تُحتسب رسوم توصيل في هذا العرض التجريبي.',
+    'No delivery address for pickup.': 'لا يوجد عنوان توصيل للاستلام.',
     'Order note': 'ملاحظة الطلب',
     'Street and building': 'الشارع ورقم المبنى',
     'District / area': 'الحي / المنطقة',
@@ -236,6 +152,10 @@ class AppLocalizations {
     'Car Pickup': 'استلام من السيارة',
     'We will bring it to your parked car': 'سنحضر الطلب إلى سيارتك المتوقفة',
     'Payment Method': 'طريقة الدفع',
+    'Payment': 'الدفع',
+    'Choose a payment method': 'اختر طريقة الدفع',
+    'Mada card': 'بطاقة مدى',
+    'Cards': 'بطاقات Visa / Mastercard',
     'Cash': 'نقدًا',
     'Mada': 'مدى',
     'Mada card number': 'رقم بطاقة مدى',
@@ -247,6 +167,50 @@ class AppLocalizations {
     '100 points redeemed': 'تم استبدال 100 نقطة',
     '100 Points Redeemed': 'تم استبدال 100 نقطة',
     'Redeem 100 points for SAR 10 off': 'استبدل 100 نقطة بخصم 10 ريالات',
+    'Sample balance; no customer account is connected.':
+        'رصيد نقاط تجريبي غير مرتبط بحساب عميل.',
+    'Online payment demo': 'دفع إلكتروني تجريبي',
+    'Card at handoff collects no card details. Online payment options are demos only; no real payment is processed. Do not enter real card details.':
+        'الدفع بالبطاقة عند الاستلام لا يتطلب إدخال بيانات البطاقة. خيارات الدفع الإلكتروني تجريبية فقط ولا تُعالج أي دفعة حقيقية. لا تُدخل بيانات بطاقة حقيقية.',
+    'Promo Code / Coupon': 'رمز الخصم / القسيمة',
+    'Enter code': 'أدخل الرمز',
+    'Apply': 'تطبيق',
+    'Use DEMO10 for SAR 10 off (demo only).':
+        'استخدم DEMO10 للحصول على خصم 10 ريالات (للعرض التجريبي فقط).',
+    'DEMO10 applied: SAR 10 off this demo order.':
+        'تم تطبيق DEMO10: خصم 10 ريالات على هذا الطلب التجريبي.',
+    'Enter a promo code first.': 'أدخل رمز الخصم أولًا.',
+    'Invalid demo code. Try DEMO10.': 'رمز تجريبي غير صالح. جرّب DEMO10.',
+    'Please complete all required checkout details.':
+        'يرجى إكمال جميع بيانات إتمام الطلب المطلوبة.',
+    'Promo code (DEMO10)': 'رمز الخصم (DEMO10)',
+    'Place Order': 'تأكيد الطلب',
+    'Continue to payment': 'متابعة إلى الدفع',
+    'Demo payment only': 'الدفع تجريبي فقط',
+    'Payment choices save a local demo order only. No real payment is processed. Do not enter real card details.':
+        'خيارات الدفع تحفظ طلبًا تجريبيًا محليًا فقط. لا تُعالج أي دفعة حقيقية. لا تُدخل بيانات بطاقة حقيقية.',
+    'Card details': 'بيانات البطاقة',
+    'Card number': 'رقم البطاقة',
+    'Card number hint': '0000 0000 0000 0000',
+    'Expiry date': 'تاريخ الانتهاء',
+    'Expiry date hint': 'شهر / سنة',
+    'Security code': 'رمز الأمان (CVV)',
+    'Security code hint': '123',
+    'Enter a card number with 13 to 19 digits.':
+        'أدخل رقم بطاقة يتكون من 13 إلى 19 رقمًا.',
+    'Enter the expiry date as MM/YY.':
+        'أدخل تاريخ الانتهاء بصيغة شهر / سنة (MM/YY).',
+    'Enter a 3 or 4 digit security code.':
+        'أدخل رمز الأمان المكوّن من 3 أو 4 أرقام.',
+    'Order total': 'إجمالي الطلب',
+    'Pay & Confirm Order': 'ادفع وأكد الطلب',
+    'Unable to save the demo order. Please try again.':
+        'تعذر حفظ الطلب التجريبي. حاول مرة أخرى.',
+    'Order confirmed': 'تم تأكيد الطلب',
+    'Demo order saved': 'تم حفظ الطلب التجريبي',
+    'This order is saved in this session and appears in Admin > Orders.':
+        'تم حفظ هذا الطلب في الجلسة الحالية ويظهر في إدارة المطعم > الطلبات.',
+    'No active branches are available.': 'لا توجد فروع نشطة حاليًا.',
     'Subtotal': 'المجموع الفرعي',
     'Loyalty discount': 'خصم الولاء',
     'Total': 'الإجمالي',
@@ -267,10 +231,6 @@ class AppLocalizations {
     'Extra cheese': 'جبن إضافي',
     'Extra chicken': 'دجاج إضافي',
     'Extra shrimp': 'روبيان إضافي',
-    'Allergen information is not available yet.':
-        'معلومات مسببات الحساسية غير متوفرة حاليًا.',
-    'Please contact the restaurant directly before ordering if you have an allergy.':
-        'إذا كانت لديك حساسية، يرجى التواصل مع المطعم مباشرة قبل الطلب.',
     'Could not open this link.': 'تعذر فتح هذا الرابط.',
     'Car Type': 'نوع السيارة',
     'Car Color': 'لون السيارة',

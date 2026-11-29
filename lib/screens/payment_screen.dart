@@ -27,21 +27,23 @@ class _PaymentScreenState extends State<PaymentScreen> {
   bool _isSubmitting = false;
   String _selectedPaymentMethod = 'Visa / Mastercard';
 
+  double get _total => (widget.order['total_sar'] as num?)?.toDouble() ?? 0;
+  bool get _isCardPayment =>
+      const {'Mada', 'Visa / Mastercard'}.contains(_selectedPaymentMethod);
+
   @override
   void initState() {
     super.initState();
-    final checkoutMethod = widget.order['payment_method']?.toString();
+    final requestedMethod = widget.order['payment_method']?.toString();
     if (const {
-      'Visa / Mastercard',
-      'Apple Pay',
+      'Mada',
       'Google Pay',
-    }.contains(checkoutMethod)) {
-      _selectedPaymentMethod = checkoutMethod!;
+      'Apple Pay',
+      'Visa / Mastercard',
+    }.contains(requestedMethod)) {
+      _selectedPaymentMethod = requestedMethod!;
     }
   }
-
-  double get _total => (widget.order['total_sar'] as num?)?.toDouble() ?? 0;
-  bool get _isCardPayment => _selectedPaymentMethod == 'Visa / Mastercard';
 
   @override
   void dispose() {
@@ -51,7 +53,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     super.dispose();
   }
 
-  String? _validateCardNumber(String? value) {
+  String? _validateCardNumber(BuildContext context, String? value) {
     final digits = (value ?? '').replaceAll(RegExp(r'\D'), '');
     if (digits.length < 13 || digits.length > 19) {
       return context.l10n.text('Enter a card number with 13 to 19 digits.');
@@ -59,14 +61,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
     return null;
   }
 
-  String? _validateExpiry(String? value) {
+  String? _validateExpiry(BuildContext context, String? value) {
     if (!RegExp(r'^(0[1-9]|1[0-2])\/\d{2}$').hasMatch(value ?? '')) {
       return context.l10n.text('Enter the expiry date as MM/YY.');
     }
     return null;
   }
 
-  String? _validateCvv(String? value) {
+  String? _validateCvv(BuildContext context, String? value) {
     if (!RegExp(r'^\d{3,4}$').hasMatch(value ?? '')) {
       return context.l10n.text('Enter a 3 or 4 digit security code.');
     }
@@ -77,6 +79,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     if (_isCardPayment && !(_formKey.currentState?.validate() ?? false)) {
       return;
     }
+    HapticFeedback.mediumImpact();
     setState(() => _isSubmitting = true);
     try {
       await completeLocalDemoOrder(
@@ -102,207 +105,635 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final paymentOptions = [
-      (label: 'Google Pay', icon: Icons.account_balance_wallet_outlined),
-      (label: 'Apple Pay', icon: Icons.phone_iphone_rounded),
-      (label: 'Visa / Mastercard', icon: Icons.credit_card_rounded),
+    final OutlineInputBorder inputBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(16),
+      borderSide: BorderSide(color: AppColors.subtle.withValues(alpha: 0.42)),
+    );
+    final InputDecorationTheme inputTheme = InputDecorationTheme(
+      filled: true,
+      fillColor: AppColors.cardSurface,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      border: inputBorder,
+      enabledBorder: inputBorder,
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: Theme.of(context).colorScheme.error),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(
+          color: Theme.of(context).colorScheme.error,
+          width: 1.5,
+        ),
+      ),
+    );
+    final paymentOptions = <({String method, String label, IconData icon})>[
+      (
+        method: 'Mada',
+        label: context.l10n.text('Mada card'),
+        icon: Icons.credit_card_rounded,
+      ),
+      (
+        method: 'Visa / Mastercard',
+        label: context.l10n.text('Cards'),
+        icon: Icons.credit_card_rounded,
+      ),
+      (
+        method: 'Apple Pay',
+        label: 'Apple Pay',
+        icon: Icons.phone_iphone_rounded,
+      ),
+      (
+        method: 'Google Pay',
+        label: 'Google Pay',
+        icon: Icons.account_balance_wallet_outlined,
+      ),
     ];
 
-    return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.text('Payment'))),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+    return Theme(
+      data: Theme.of(context).copyWith(inputDecorationTheme: inputTheme),
+      child: Scaffold(
+        appBar: AppBar(title: Text(context.l10n.text('Payment'))),
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              16,
+              20,
+              24 + MediaQuery.viewInsetsOf(context).bottom,
+            ),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 560),
                 child: Form(
                   key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        context.l10n.text('Choose a payment method'),
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 14),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        children: paymentOptions.map((option) {
-                          final selected =
-                              _selectedPaymentMethod == option.label;
-                          return SizedBox(
-                            width: constraints.maxWidth < 440
-                                ? (constraints.maxWidth > 40
-                                      ? constraints.maxWidth - 40
-                                      : constraints.maxWidth)
-                                : 176,
-                            child: OutlinedButton.icon(
-                              onPressed: _isSubmitting
-                                  ? null
-                                  : () => setState(() {
-                                      _selectedPaymentMethod = option.label;
-                                    }),
-                              icon: Icon(
-                                selected
-                                    ? Icons.check_circle_rounded
-                                    : option.icon,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final double tileWidth = constraints.maxWidth >= 460
+                          ? (constraints.maxWidth - 12) / 2
+                          : constraints.maxWidth;
+
+                      final Widget expiryField = TextFormField(
+                        controller: _expiryController,
+                        textDirection: TextDirection.ltr,
+                        keyboardType: TextInputType.number,
+                        autofillHints: const [],
+                        enableSuggestions: false,
+                        inputFormatters: const [_ExpiryDateFormatter()],
+                        validator: (value) => _validateExpiry(context, value),
+                        decoration: InputDecoration(
+                          labelText: context.l10n.text('Expiry date'),
+                          hintText: context.l10n.text('Expiry date hint'),
+                          prefixIcon: const Icon(Icons.calendar_month_outlined),
+                        ),
+                      );
+                      final Widget securityCodeField = TextFormField(
+                        controller: _cvvController,
+                        textDirection: TextDirection.ltr,
+                        keyboardType: TextInputType.number,
+                        autofillHints: const [],
+                        enableSuggestions: false,
+                        obscureText: true,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(4),
+                        ],
+                        validator: (value) => _validateCvv(context, value),
+                        decoration: InputDecoration(
+                          labelText: context.l10n.text('Security code'),
+                          hintText: context.l10n.text('Security code hint'),
+                          prefixIcon: const Icon(Icons.lock_outline_rounded),
+                        ),
+                      );
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            context.l10n.text('Choose a payment method'),
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 14),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 12,
+                            children: paymentOptions.map((option) {
+                              final bool selected =
+                                  _selectedPaymentMethod == option.method;
+                              return SizedBox(
+                                width: tileWidth,
+                                child: _PaymentMethodTile(
+                                  label: option.label,
+                                  badge: option.method == 'Mada'
+                                      ? context.l10n.text('Mada')
+                                      : null,
+                                  icon: option.icon,
+                                  selected: selected,
+                                  onTap: _isSubmitting
+                                      ? null
+                                      : () => setState(() {
+                                          _selectedPaymentMethod =
+                                              option.method;
+                                        }),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: 18),
+                          Card(
+                            color: AppColors.secondary.withValues(alpha: 0.08),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: ListTile(
+                              leading: const Icon(Icons.info_outline_rounded),
+                              title: Text(
+                                context.l10n.text('Demo payment only'),
                               ),
-                              label: Text(option.label),
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size(0, 54),
-                                backgroundColor: selected
-                                    ? colors.primaryContainer
-                                    : null,
-                                foregroundColor: selected
-                                    ? colors.onPrimaryContainer
-                                    : null,
-                                side: BorderSide(
-                                  color: selected
-                                      ? colors.primary
-                                      : colors.outlineVariant,
+                              subtitle: Text(
+                                context.l10n.text(
+                                  'Payment choices save a local demo order only. No real payment is processed. Do not enter real card details.',
                                 ),
                               ),
                             ),
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 18),
-                      Card(
-                        color: AppColors.secondary.withValues(alpha: 0.08),
-                        child: ListTile(
-                          leading: const Icon(Icons.info_outline_rounded),
-                          title: Text(context.l10n.text('Demo payment only')),
-                          subtitle: Text(
-                            context.l10n.text(
-                              'Payment choices save a local demo order only. No real payment is processed. Do not enter real card details.',
-                            ),
                           ),
-                        ),
-                      ),
-                      if (_isCardPayment) ...[
-                        const SizedBox(height: 24),
-                        Text(
-                          context.l10n.text('Card details'),
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          controller: _cardNumberController,
-                          keyboardType: TextInputType.number,
-                          textDirection: TextDirection.ltr,
-                          textAlign: TextAlign.left,
-                          autofillHints: const [],
-                          enableSuggestions: false,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(19),
-                          ],
-                          validator: _validateCardNumber,
-                          decoration: InputDecoration(
-                            labelText: context.l10n.text('Card Number'),
-                            hintText: '4000 1234 5678 9010',
-                            prefixIcon: Icon(Icons.credit_card_rounded),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextFormField(
-                                controller: _expiryController,
-                                keyboardType: TextInputType.number,
-                                textDirection: TextDirection.ltr,
-                                textAlign: TextAlign.left,
-                                autofillHints: const [],
-                                enableSuggestions: false,
-                                inputFormatters: const [_ExpiryDateFormatter()],
-                                validator: _validateExpiry,
-                                decoration: InputDecoration(
-                                  labelText: context.l10n.text(
-                                    'Expiry Date (MM/YY)',
+                          AnimatedSize(
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            alignment: Alignment.topCenter,
+                            child: _isCardPayment
+                                ? Column(
+                                    key: const ValueKey('card-fields'),
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      const SizedBox(height: 22),
+                                      Text(
+                                        context.l10n.text('Card details'),
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.titleLarge,
+                                      ),
+                                      const SizedBox(height: 14),
+                                      TextFormField(
+                                        controller: _cardNumberController,
+                                        textDirection: TextDirection.ltr,
+                                        keyboardType: TextInputType.number,
+                                        autofillHints: const [],
+                                        enableSuggestions: false,
+                                        inputFormatters: [
+                                          FilteringTextInputFormatter
+                                              .digitsOnly,
+                                          LengthLimitingTextInputFormatter(19),
+                                        ],
+                                        validator: (value) =>
+                                            _validateCardNumber(context, value),
+                                        decoration: InputDecoration(
+                                          labelText: context.l10n.text(
+                                            _selectedPaymentMethod == 'Mada'
+                                                ? 'Mada card number'
+                                                : 'Card number',
+                                          ),
+                                          hintText: context.l10n.text(
+                                            'Card number hint',
+                                          ),
+                                          prefixIcon: const Icon(
+                                            Icons.credit_card_rounded,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 14),
+                                      if (constraints.maxWidth >= 420)
+                                        Row(
+                                          children: [
+                                            Expanded(child: expiryField),
+                                            const SizedBox(width: 12),
+                                            Expanded(child: securityCodeField),
+                                          ],
+                                        )
+                                      else ...[
+                                        expiryField,
+                                        const SizedBox(height: 14),
+                                        securityCodeField,
+                                      ],
+                                    ],
+                                  )
+                                : const SizedBox.shrink(
+                                    key: ValueKey('no-card-fields'),
                                   ),
-                                  hintText: '12/30',
-                                  prefixIcon: Icon(
-                                    Icons.calendar_month_outlined,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: TextFormField(
-                                controller: _cvvController,
-                                keyboardType: TextInputType.number,
-                                textDirection: TextDirection.ltr,
-                                textAlign: TextAlign.left,
-                                autofillHints: const [],
-                                enableSuggestions: false,
-                                obscureText: true,
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.digitsOnly,
-                                  LengthLimitingTextInputFormatter(4),
-                                ],
-                                validator: _validateCvv,
-                                decoration: InputDecoration(
-                                  labelText: context.l10n.text('CVV'),
-                                  hintText: '123',
-                                  prefixIcon: Icon(Icons.lock_outline_rounded),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                      const SizedBox(height: 24),
-                      Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.receipt_long_outlined),
-                          title: Text(context.l10n.text('Order total')),
-                          trailing: Text(
-                            SaudiFormatters.formatSar(
-                              _total,
-                              arabic: context.l10n.isArabic,
-                            ),
-                            style: Theme.of(context).textTheme.titleMedium,
                           ),
-                        ),
-                      ),
-                    ],
+                        ],
+                      );
+                    },
                   ),
                 ),
               ),
             ),
           ),
         ),
+        bottomNavigationBar: _PaymentBottomBar(
+          total: _total,
+          isSubmitting: _isSubmitting,
+          onPressed: _payAndConfirm,
+        ),
       ),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _isSubmitting ? null : _payAndConfirm,
-                icon: _isSubmitting
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.lock_rounded),
-                label: Text(
-                  _isCardPayment
-                      ? context.l10n.text('Pay & Confirm Order')
-                      : context.l10n.text('Confirm Order (Demo)'),
+    );
+  }
+}
+
+Future<void> completeLocalDemoOrder(
+  BuildContext context, {
+  required Map<String, dynamic> order,
+  required List<Map<String, dynamic>> items,
+}) async {
+  await AdminRepository.demo().saveDemoOrder(order: order, items: items);
+  if (!context.mounted) return;
+
+  context.read<CartProvider>().clear();
+  context.read<LoyaltyProvider>().clearRedeemedReward();
+  await showDemoOrderSuccessDialog(context, order: order);
+  if (context.mounted) {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+}
+
+Future<void> showDemoOrderSuccessDialog(
+  BuildContext context, {
+  required Map<String, dynamic> order,
+}) async {
+  final orderNumber = order['order_number']?.toString() ?? 'DEMO';
+  final total = (order['total_sar'] as num?)?.toDouble() ?? 0;
+  final customerName = order['customer_name']?.toString().trim() ?? '';
+  final customerPhone = order['customer_phone']?.toString().trim() ?? '';
+  final deliveryAddress = order['delivery_address']?.toString().trim();
+  final branchName = order['branch_name']?.toString().trim() ?? '';
+  final isArabic = context.l10n.isArabic;
+
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      icon: const Icon(
+        Icons.check_circle_rounded,
+        color: AppColors.success,
+        size: 52,
+      ),
+      title: Text(context.l10n.text('Order confirmed')),
+      content: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                context.l10n.text(
+                  'Demo only: this order was not sent to the restaurant and no payment was taken.',
                 ),
+              ),
+              const SizedBox(height: 12),
+              _ConfirmationValue(
+                label: context.l10n.text('Demo reference'),
+                value: orderNumber,
+                direction: TextDirection.ltr,
+                singleLine: true,
+              ),
+              if (branchName.isNotEmpty)
+                _ConfirmationValue(
+                  label: context.l10n.text('Restaurant branch'),
+                  value: branchName,
+                  direction: TextDirection.ltr,
+                  singleLine: true,
+                ),
+              _ConfirmationValue(
+                label: context.l10n.text('Full name'),
+                value: customerName,
+              ),
+              _ConfirmationValue(
+                label: context.l10n.text('Contact phone'),
+                value: customerPhone,
+                direction: TextDirection.ltr,
+                singleLine: true,
+              ),
+              _ConfirmationValue(
+                label: context.l10n.text('Delivery address'),
+                value: deliveryAddress?.isNotEmpty == true
+                    ? deliveryAddress!
+                    : context.l10n.text('No delivery address for pickup.'),
+              ),
+              const Divider(height: 20),
+              _ConfirmationValue(
+                label: context.l10n.text('Total'),
+                value: SaudiFormatters.formatSar(
+                  total,
+                  arabic: isArabic,
+                  arabicNumerals: isArabic,
+                ),
+                direction: TextDirection.ltr,
+                emphasized: true,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: Text(context.l10n.text('Back to Home')),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ConfirmationValue extends StatelessWidget {
+  const _ConfirmationValue({
+    required this.label,
+    required this.value,
+    this.direction,
+    this.singleLine = false,
+    this.emphasized = false,
+  });
+
+  final String label;
+  final String value;
+  final TextDirection? direction;
+  final bool singleLine;
+  final bool emphasized;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: AppColors.secondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 2),
+          SizedBox(
+            width: double.infinity,
+            child: Directionality(
+              textDirection: direction ?? Directionality.of(context),
+              child: Text(
+                value,
+                maxLines: singleLine ? 1 : null,
+                overflow: singleLine
+                    ? TextOverflow.ellipsis
+                    : TextOverflow.clip,
+                style: emphasized
+                    ? Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      )
+                    : null,
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PaymentMethodTile extends StatelessWidget {
+  const _PaymentMethodTile({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+    this.badge,
+  });
+
+  final String label;
+  final String? badge;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final BorderRadius borderRadius = BorderRadius.circular(16);
+
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      selected: selected,
+      label: label,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        constraints: const BoxConstraints(minHeight: 68),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.primary.withValues(alpha: 0.07)
+              : AppColors.cardSurface,
+          borderRadius: borderRadius,
+          border: Border.all(
+            color: selected
+                ? AppColors.primary
+                : AppColors.subtle.withValues(alpha: 0.24),
+            width: selected ? 1.5 : 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.secondary.withValues(
+                alpha: selected ? 0.1 : 0.035,
+              ),
+              blurRadius: selected ? 14 : 8,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: borderRadius,
+          child: InkWell(
+            borderRadius: borderRadius,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 12, 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(
+                        alpha: selected ? 0.12 : 0.07,
+                      ),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(
+                      icon,
+                      color: selected ? AppColors.primary : AppColors.secondary,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  if (badge != null) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        badge!,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 8),
+                  Icon(
+                    selected
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    color: selected
+                        ? AppColors.primary
+                        : AppColors.subtle.withValues(alpha: 0.8),
+                    size: 22,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PaymentBottomBar extends StatelessWidget {
+  const _PaymentBottomBar({
+    required this.total,
+    required this.isSubmitting,
+    required this.onPressed,
+  });
+
+  final double total;
+  final bool isSubmitting;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.cardSurface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(
+          top: BorderSide(color: AppColors.subtle.withValues(alpha: 0.2)),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.secondary.withValues(alpha: 0.1),
+            blurRadius: 24,
+            offset: const Offset(0, -8),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            context.l10n.text('Order total'),
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                        Flexible(
+                          child: Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: Text(
+                                SaudiFormatters.formatSar(
+                                  total,
+                                  arabic: context.l10n.isArabic,
+                                  arabicNumerals: context.l10n.isArabic,
+                                ),
+                                maxLines: 1,
+                                softWrap: false,
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(
+                                      color: AppColors.secondary,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: isSubmitting ? null : onPressed,
+                        icon: isSubmitting
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.lock_rounded),
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            context.l10n.text('Pay & Confirm Order'),
+                            maxLines: 1,
+                            softWrap: false,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -327,59 +758,4 @@ class _ExpiryDateFormatter extends TextInputFormatter {
       selection: TextSelection.collapsed(offset: text.length),
     );
   }
-}
-
-Future<void> completeLocalDemoOrder(
-  BuildContext context, {
-  required Map<String, dynamic> order,
-  required List<Map<String, dynamic>> items,
-}) async {
-  await AdminRepository.demo().saveDemoOrder(order: order, items: items);
-  if (!context.mounted) return;
-
-  context.read<CartProvider>().clear();
-  context.read<LoyaltyProvider>().clearRedeemedReward();
-  await showDemoOrderSuccessDialog(
-    context,
-    orderNumber: order['order_number']?.toString() ?? 'DEMO',
-    total: (order['total_sar'] as num?)?.toDouble() ?? 0,
-  );
-  if (context.mounted) {
-    Navigator.of(context).popUntil((route) => route.isFirst);
-  }
-}
-
-Future<void> showDemoOrderSuccessDialog(
-  BuildContext context, {
-  required String orderNumber,
-  required double total,
-}) async {
-  await showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (dialogContext) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      icon: const Icon(
-        Icons.check_circle_rounded,
-        color: AppColors.success,
-        size: 52,
-      ),
-      title: Text(context.l10n.text('Order confirmed')),
-      content: Text(
-        context.l10n.isArabic
-            ? 'حُفظ الطلب التجريبي $orderNumber في إدارة المطعم > الطلبات.\n'
-                  'الإجمالي: ${SaudiFormatters.formatSar(total, arabic: true)}\n\n'
-                  'لم تتم أي عملية دفع.'
-            : 'Demo order $orderNumber was saved to Admin > Orders.\n'
-                  'Total: ${SaudiFormatters.formatSar(total)}\n\n'
-                  'No payment was processed.',
-      ),
-      actions: [
-        FilledButton(
-          onPressed: () => Navigator.of(dialogContext).pop(),
-          child: Text(context.l10n.text('Back to Home')),
-        ),
-      ],
-    ),
-  );
 }

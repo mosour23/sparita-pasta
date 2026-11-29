@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../models/category_model.dart';
-import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
 
 /// Horizontal scroll row of food categories, used on the Home Screen
@@ -32,18 +31,18 @@ class CategoryChipList extends StatelessWidget {
 
           return Material(
             color: Colors.transparent,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
             child: InkWell(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(20),
               onTap: () => onCategorySelected?.call(category),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 220),
                 curve: Curves.easeOutCubic,
-                width: 74,
+                width: 82,
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 decoration: BoxDecoration(
                   color: isSelected ? AppColors.primary : AppColors.cardSurface,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: isSelected
                         ? AppColors.primary
@@ -60,9 +59,7 @@ class CategoryChipList extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      context.l10n.text(
-                        category.localizedName(context.l10n.isArabic),
-                      ),
+                      category.name,
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,

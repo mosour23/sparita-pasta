@@ -1,6 +1,6 @@
 # Sparita Pasta Ordering App — Project Report
 
-**Report date:** 24 October 2026
+**Report date:** 31 October 2026  
 **Project type:** Flutter customer ordering prototype with an admin interface  
 **Current preview:** [Open the local admin preview](http://127.0.0.1:8768/#/admin)
 
@@ -10,11 +10,10 @@ The project is a bilingual Flutter app branded for Sparita Pasta. Customers can 
 
 The app has two data modes:
 
-- **Local demo:** Uses bundled sample data. The admin screen is labeled “Demo”; menu, branch, order, and order-status changes are temporary and reset when the app reloads. A confirmed checkout creates an in-memory order that appears in Admin > Orders.
-- The demo offers Cash on Delivery, Visa / Mastercard, Google Pay, and Apple Pay choices. These choices only demonstrate the flow; no real payment is processed and card details are not saved.
+- **Local demo:** Uses bundled sample data. The admin screen is labeled “Demo”; menu, branch, and order changes are temporary and reset when the app reloads. Checkout stores demo orders in session memory so they appear in Admin → Orders, but it does not send orders to the restaurant or take payment.
 - **Supabase-connected:** Uses Supabase Auth and Postgres for the catalog, branch data, and staff/admin access. This mode is implemented in the code but is **not connected to a restaurant-owned Supabase project yet**.
 
-The local Flutter web release build was compiled and opened in the browser. An x64 Android release APK was also installed and launched in the Pixel_7 emulator; its Home screen rendered successfully. The current app is suitable for a demo, but it is not ready to accept live orders or payments.
+The local Flutter web release build was compiled and opened in the browser. An ARM64 debug APK was also built, installed over USB on the connected Samsung SM-S916B (Android 16/API 36), and launched to the Home screen. The current app is suitable for a demo, but it is not ready to accept live orders or payments. Android release signing and store readiness have not been verified.
 
 ## What customers can do
 
@@ -26,11 +25,11 @@ The local Flutter web release build was compiled and opened in the browser. An x
 - View menu photography bundled in `assets/`; image widgets handle local images, SVG assets, and network URLs.
 - When Supabase is connected, the app reads active categories and available menu items from the database. Without a connection, it uses the bundled sample catalog.
 
-### Dish options and allergens
+### Dish options
 
 - Browse sample pasta styles, sauces, and extras when using demo data. These sample choices and their prices still need restaurant approval.
 - In the connected mode, menu option groups can be configured as single-choice or multiple-choice, with required selections and extra prices.
-- The dish sheet displays allergen codes when supplied. If none are available, it tells customers to contact the restaurant about allergies. The restaurant must provide and verify the actual allergen data.
+- Allergen information is not displayed in dish details because the restaurant does not provide verified allergen data.
 
 ### Cart and checkout preview
 
@@ -38,10 +37,9 @@ The local Flutter web release build was compiled and opened in the browser. An x
 - Choose delivery, personal pickup, or car pickup; choose a branch; and enter customer and delivery details where applicable.
 - Review the items, discounts, delivery information, selected branch, and total in a confirmation screen.
 - Loyalty rewards and points can be demonstrated. The app labels the displayed point balance as sample data, not a real customer account balance.
-- Preview a table reservation by selecting a date, time, and party size, with an option to request the Family Section (Privacy). The confirmation is demo-only and is not submitted to the restaurant.
 - The sample balance starts at 320 points; points are not tied to a signed-in customer.
 
-**Checkout is still a demo.** Confirming an order saves its items, total, customer and delivery/pickup details, and chosen payment method to shared in-memory state. The order appears in the Admin Orders tab, where its status can be changed during the current app session. It is not sent to the restaurant or database and is cleared when the app restarts. Delivery fees are not configured and are excluded from totals. Cash on Delivery, Visa / Mastercard, Google Pay, and Apple Pay are demo choices only; the app does not process payments or retain card details.
+**Checkout is still a demo.** In Local Demo Mode, checkout creates an order containing the cart items, totals, customer and delivery/pickup details, and selected branch. The order appears in the Admin Orders tab, where its status can be changed; it remains in memory for the current app session only. It is not sent to the restaurant or database. Supabase-connected checkout still does not submit live orders. Delivery fees are not configured and are excluded from totals. Cash and card-at-handoff are handoff choices and collect no card details. The local demo also offers Visa/Mastercard, Google Pay, and Apple Pay preview choices. The card fields show dummy examples, disable autofill and suggestions, and do not save or send entered values. No payment is processed.
 
 ### Profile, language, and contact
 
@@ -60,9 +58,10 @@ When Supabase is not configured, the admin route opens a clearly labeled preview
 
 - Shows Orders, Reservations, Menu, and Branches tabs.
 - The sample menu can be added to or edited; availability can be toggled; option groups and choices can be demonstrated.
+- The Add/Edit Item dialog can choose a gallery image and preview it. Local demo thumbnails keep the selected image bytes for the current session. Supabase mode still needs a Storage bucket and upload policy before a picked image can be shared with customers.
 - The seeded branches can be edited for the current session.
 - Changes live only in memory and reset on reload. They do not update the customer catalog.
-- Confirmed demo checkout orders appear immediately in Orders with their items, total, delivery details, and payment method. Staff can change the order status; the order and status are held in memory and reset when the app restarts.
+- Demo checkout creates session-only orders with customer, cart, price, branch, and delivery/pickup details. Orders appear in the Orders tab immediately, and admins can change their status. The session data resets when the app reloads.
 
 This mode is for review and demonstrations; it is not a live management system.
 
@@ -90,7 +89,7 @@ The migration in `supabase/migrations/20261007000000_admin_foundation.sql` defin
 - Helper functions for admin/staff checks, branch access, and order-status changes
 - Row Level Security policies for public catalog reads, staff order access, and admin catalog/branch management
 
-The migration seeds five categories, two branches, and 36 sample menu items. Those records are examples and must be verified for current prices, photos, translations, availability, allergens, and option prices.
+The migration seeds five categories, two branches, and 36 sample menu items. Those records are examples and must be verified for current prices, photos, translations, availability, and option prices. The database allergen field is not displayed in the customer dish details.
 
 The Flutter client is designed to use a Supabase **publishable** key. Publishable keys are visible in shipped apps; database Row Level Security is what restricts access. A Supabase secret/service-role key must never be placed in the app or its build command. See the [Supabase API key guide](https://supabase.com/docs/guides/getting-started/api-keys) and [Row Level Security guide](https://supabase.com/docs/guides/database/postgres/row-level-security).
 
@@ -107,15 +106,12 @@ There is no connected customer account/loyalty service yet. Cart and sample loya
 7. Added the Supabase admin schema, role checks, row-level security policies, and setup documentation.
 8. Added the admin login/dashboard flow for connected mode and a no-credentials local admin preview for owner review.
 9. Built and ran the Flutter web release locally; verified the preview, menu images, and branch tab in the browser.
-11. Implemented the end-to-end local demo order flow from customer checkout to Admin Orders, including in-memory order/status sync, Cash on Delivery, and a scrollable payment screen with Visa / Mastercard, Google Pay, and Apple Pay demo options. No real payment is processed or card data retained.
-12. Expanded the local demo catalog with Appetizers, Snacks, and Sauces samples; added live search results, popular-item suggestions, and a clear empty state; and added a prominent loyalty balance plus the DEMO10 coupon with discount details saved to local demo orders.
-
-13. Added an English table reservation preview with date and time pickers, a guest counter, and a Family Section (Privacy) switch; confirmation is demo-only and is not submitted to a backend.
-
-14. Elevated the Home, cart, checkout, reservation, and Admin experience with consistent card styling, softer shadows, responsive content widths, polished empty and success states, page transitions, and tap feedback. The reservation screen saves session-only requests for Admin status management.
-
-15. Fixed phone demo issues found in the code review: card expiry now auto-inserts `/` from a numeric keypad, the Home AppBar hides its brand text on narrow screens and no longer shows a no-op notification button, admin dialog controllers are disposed after the closing transition, and checkout contact fields disable personal-data autofill.
-16. Fixed narrow dish-row overflow with a bounded price and add-button column, replaced the profile's Instagram and Snapchat icons with Font Awesome icons, added gallery image selection and thumbnails to Admin menu editing, and added Apple Pay and Google Pay demo choices to Checkout that open the existing Payment screen. The date, time, guest-count, and Family Section reservation form was already present in this local copy.
+10. Synced the changed admin source files into the VS Code project at `C:\Users\sourm\OneDrive\Desktop\restaurant_app`.
+11. Added a local-only payment preview with disabled autofill and suggestions, dummy card placeholders, and no card-data persistence or payment processing.
+12. Implemented the End-to-End Local Demo Order Flow (Customer checkout to Admin dashboard status management).
+13. Fixed phone demo usability issues: card expiry now auto-inserts `/` from a numeric keypad, the Home AppBar hides its brand text on narrow screens and no longer shows a no-op notification button, admin dialog controllers are disposed after the closing transition, and checkout contact fields disable personal-data autofill.
+14. Built, installed, and launched the ARM64 debug APK on the connected Samsung SM-S916B Android 16 phone; verified that the Home screen appeared on the device.
+15. Fixed narrow dish-row overflow by separating the flexible title/description/rating column from a bounded price and add-button column; added Font Awesome social icons, local gallery image picking with a demo thumbnail, and Apple Pay/Google Pay demo choices that open the existing Payment screen. The reservation form was already present and scrollable in this workspace.
 
 ## Important files
 
@@ -124,11 +120,10 @@ There is no connected customer account/loyalty service yet. Cart and sample loya
 - `lib/screens/search_screen.dart` — dish search.
 - `lib/screens/cart_screen.dart` and `lib/providers/cart_provider.dart` — cart state and item notes.
 - `lib/screens/checkout_screen.dart` — local checkout and demo confirmation.
-- `lib/screens/payment_screen.dart` — demo card and wallet choices, card form, and local order confirmation.
-- lib/screens/reservation_screen.dart — English reservation form and local demo confirmation preview.
-- lib/models/reservation.dart — local reservation data model.
+- `lib/screens/payment_screen.dart` — local-only payment preview; card values are not sent or stored.
 - `lib/screens/profile_screen.dart` — language, staff entry, branches, and contact links.
-- `lib/screens/admin_screen.dart` — admin login, demo banner, orders, reservations, menu, options, and branches.
+- `lib/screens/admin_screen.dart` — admin login, demo banner, orders, menu, options, and branches.
+- `pubspec.yaml` — application dependencies, including Font Awesome and image picker.
 - `lib/data/admin_repository.dart` — Supabase operations and in-memory demo data.
 - `lib/data/supabase_config.dart` — Supabase URL/key configuration and initialization.
 - `lib/providers/catalog_provider.dart` and `lib/providers/branch_provider.dart` — live database reads with bundled fallback data.
@@ -139,15 +134,17 @@ There is no connected customer account/loyalty service yet. Cart and sample loya
 
 ## Verification and development environment
 
-- Flutter static analysis after the UI sync reported no code errors; it exits nonzero because 57 info-level style and deprecation findings remain across the project.
-- The refreshed Dart files were formatted. No web build or automated tests were run for this UI sync.
-- `dart analyze` on the updated payment screen reported **no issues**; the Flutter web build completed successfully after the payment-screen update.
-- The earlier local order-flow widget run passed the cash path; the card path found no rendered fields while the payment page was blank. The payment page has since been rebuilt with a scrollable layout and the Flutter web build succeeds, but the widget flow has not been rerun. No integration tests were run.
+- `dart analyze` on the changed admin files reported **no errors**; it reported existing style/deprecation informational notices.
+- The phone demo fixes were applied to this local workspace copy and the changed Dart files were formatted. No analyzer or automated tests were run for this copy.
+- No automated widget or integration tests were run during this work.
 - `flutter build web --release` completed successfully after the menu thumbnail fix.
+- `flutter pub get` completed with `font_awesome_flutter 11.0.0` and `image_picker 1.2.4`; Dart formatting completed for the five edited screens/widgets.
+- `dart analyze` on the five edited Dart files found no errors; it reported informational lints, including existing style and deprecation notices. No automated tests were run.
 - The local release preview is served at `http://127.0.0.1:8768/`. This is a localhost preview on this computer, not a public website.
+- Built `build/app/outputs/flutter-apk/app-debug.apk` for ARM64, installed it successfully on the connected phone (`R5CW42DWJCY`, model `SM-S916B`), and launched `com.example.restaurant_ordering_app`. Android reported it as the top resumed activity, and a device screenshot showed the Home screen. This was a debug build, not a signed store release.
 - The JDK path was set to Android Studio’s bundled JBR. The SDK licenses were accepted when `sdkmanager.bat --licenses` was run through `cmd.exe`, but the last Flutter Doctor output still showed Flutter receiving “Access is denied” when it tried to launch `sdkmanager.bat` itself.
-- The last supplied Flutter Doctor output listed Windows, Chrome, and Edge, but no connected Android phone or emulator. It also showed a Visual Studio C++ workload warning, which affects Windows desktop builds rather than the web preview.
-- Built the x64 Android release APK at `build/app/outputs/apk/release/app-release.apk`, installed it on the Pixel_7 x86_64 Android 37 emulator, and launched it. The app reached its Home screen and displayed bundled menu images. This confirms a local emulator launch; store signing, a Play App Bundle, and end-to-end interaction checks remain outstanding.
+- An earlier Flutter Doctor output listed Windows, Chrome, and Edge before the phone was connected. The phone was later authorized and detected through ADB. Doctor also showed a Visual Studio C++ workload warning, which affects Windows desktop builds rather than Android or web builds.
+- No Android App Bundle was built. The debug APK was installed and launched on one physical Android 16 device; Android release signing, store packaging, and broader device compatibility remain unverified.
 - No iOS/App Store build was produced or tested.
 
 ## What remains before a public launch
@@ -167,11 +164,11 @@ There is no connected customer account/loyalty service yet. Cart and sample loya
 4. Implement secure order submission: validate prices/options server-side, write order and item rows, define customer/staff access rules, and connect the customer checkout to the order API/RPC.
 5. Decide and configure delivery zones, delivery charges, minimums, and branch-specific availability.
 6. Integrate a payment provider if online card payment is required. The current app does not charge cards.
-7. Confirm all menu data, translations, imagery, allergens, option prices, branch addresses/hours, and phone/WhatsApp/map links with the restaurant owner.
-8. Resolve the Android SDK license-tool issue, start an Android emulator or connect a device, and build/install/test the release app. Configure signing and store assets before uploading to Play.
+7. Confirm all menu data, translations, imagery, option prices, branch addresses/hours, and phone/WhatsApp/map links with the restaurant owner.
+8. Resolve the Android SDK license-tool issue if it blocks automated release builds, configure signing, and build/install/test a release app. The debug APK ran on one Android 16 phone, but release packaging and store assets still need verification before Play submission.
 9. For an iOS release, build and test on macOS and configure Apple signing/provisioning separately.
 10. Add customer-facing privacy/support information appropriate to the final data collection and order flow; add notifications only if the owner wants that feature.
 
 ## Bottom line
 
-One store app can serve both customers and the restaurant team. Customers use the ordering screens; the owner/staff open **Profile → Restaurant admin** and sign in to the same app. The role-aware admin UI and database foundation exist, but the Supabase project, live order submission, payment integration, production demo-mode safeguard, store signing, and Play App Bundle are still needed before accepting real orders.
+One store app can serve both customers and the restaurant team. Customers use the ordering screens; the owner/staff open **Profile → Restaurant admin** and sign in to the same app. The role-aware admin UI and database foundation exist, but the Supabase project, live order submission, payment integration, production demo-mode safeguard, and Android release verification are still needed before accepting real orders.

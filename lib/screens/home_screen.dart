@@ -1,3 +1,6 @@
+import 'dart:ui' show ImageFilter;
+
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -5,10 +8,11 @@ import '../models/category_model.dart';
 import '../models/food_item_model.dart';
 import '../providers/cart_provider.dart';
 import '../providers/catalog_provider.dart';
-import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
+import '../utils/saudi_formatters.dart';
 import '../widgets/category_chip_list.dart';
 import '../widgets/chef_picks_section.dart';
+import '../widgets/dish_card_skeleton.dart';
 import '../widgets/loyalty_points_card.dart';
 import '../widgets/popular_item_card.dart';
 import '../widgets/food_item_options_sheet.dart';
@@ -16,7 +20,7 @@ import '../widgets/food_item_options_sheet.dart';
 /// Phase 1 deliverable: the Home Screen.
 ///
 /// Layout order (top to bottom):
-/// 1. Welcoming header (greeting + avatar + notification icon)
+/// 1. Header with restaurant branding and the main navigation actions
 /// 2. Chef's Picks from Sparita's live menu
 /// 3. Loyalty & Rewards dashboard card
 /// 4. Horizontal category scroll
@@ -26,59 +30,24 @@ import '../widgets/food_item_options_sheet.dart';
 /// scrolls as one unit (no nested-scroll jank), and every section is
 /// wrapped for responsiveness across phone sizes.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.showBottomNavigationBar = true});
+
+  final bool showBottomNavigationBar;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen>
-    with SingleTickerProviderStateMixin {
+class _HomeScreenState extends State<HomeScreen> {
   String? _selectedCategoryId;
-  late final AnimationController _entranceController;
+  bool _showMenuSkeleton = true;
 
   @override
   void initState() {
     super.initState();
-    _entranceController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1350),
-    )..forward();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.of(context).disableAnimations) {
-      _entranceController.value = 1;
-    }
-  }
-
-  @override
-  void dispose() {
-    _entranceController.dispose();
-    super.dispose();
-  }
-
-  Widget _enter(int order, Widget child) {
-    final start = order * 0.105;
-    return AnimatedBuilder(
-      animation: _entranceController,
-      child: child,
-      builder: (context, animatedChild) {
-        final progress = ((_entranceController.value - start) / 0.5)
-            .clamp(0.0, 1.0)
-            .toDouble();
-        final eased = Curves.easeOutCubic.transform(progress);
-        return Opacity(
-          opacity: eased,
-          child: Transform.translate(
-            offset: Offset(0, 16 * (1 - eased)),
-            child: animatedChild,
-          ),
-        );
-      },
-    );
+    Future<void>.delayed(const Duration(milliseconds: 650), () {
+      if (mounted) setState(() => _showMenuSkeleton = false);
+    });
   }
 
   @override
@@ -95,7 +64,7 @@ class _HomeScreenState extends State<HomeScreen>
         : allItems
               .where((item) => item.categoryId == _selectedCategoryId)
               .toList();
-    final int cartItemCount = context.watch<CartProvider>().itemCount;
+    final cart = context.watch<CartProvider>();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -115,26 +84,33 @@ class _HomeScreenState extends State<HomeScreen>
             if (!compactBar) ...[
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  context.l10n.text('Sparita Pasta'),
-                  overflow: TextOverflow.ellipsis,
-                ),
+                child: Text('Sparita Pasta', overflow: TextOverflow.ellipsis),
               ),
             ],
           ],
         ),
         actions: [
-          _CartButton(itemCount: cartItemCount),
+          _CartButton(itemCount: cart.itemCount),
           const SizedBox(width: 8),
           IconButton.filledTonal(
             onPressed: () => Navigator.of(context).pushNamed('/profile'),
-            tooltip: context.l10n.text('Restaurant profile and support'),
+            tooltip: 'Restaurant profile and support',
+            style: IconButton.styleFrom(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+            ),
             icon: const Icon(Icons.person_outline_rounded),
           ),
           const SizedBox(width: 8),
           IconButton(
             onPressed: () => Navigator.of(context).pushNamed('/admin'),
-            tooltip: context.l10n.text('Restaurant admin'),
+            tooltip: 'Restaurant admin',
+            style: IconButton.styleFrom(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+            ),
             icon: const Icon(Icons.admin_panel_settings_outlined),
           ),
           const SizedBox(width: 16),
@@ -148,18 +124,14 @@ class _HomeScreenState extends State<HomeScreen>
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                   child: MaterialBanner(
-                    content: Text(
-                      context.l10n.isArabic
-                          ? 'تعذر تحميل القائمة؛ يتم عرض بيانات تجريبية.'
-                          : 'Could not load the live menu; showing demo items.',
+                    content: const Text(
+                      'Could not load the live menu; showing demo items.',
                     ),
                     leading: const Icon(Icons.cloud_off_outlined),
                     actions: [
                       TextButton(
                         onPressed: catalog.load,
-                        child: Text(
-                          context.l10n.isArabic ? 'إعادة المحاولة' : 'Retry',
-                        ),
+                        child: const Text('Retry'),
                       ),
                     ],
                   ),
@@ -168,12 +140,9 @@ class _HomeScreenState extends State<HomeScreen>
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-                child: _enter(
-                  0,
-                  Text(
-                    context.l10n.text('What are you craving today?'),
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
+                child: Text(
+                  'What are you craving today?',
+                  style: Theme.of(context).textTheme.headlineSmall,
                 ),
               ),
             ),
@@ -182,59 +151,29 @@ class _HomeScreenState extends State<HomeScreen>
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _enter(
-                  1,
-                  _SearchField(
-                    onTap: () => Navigator.of(context).pushNamed('/search'),
-                  ),
+                child: _SearchField(
+                  onTap: () => Navigator.of(context).pushNamed('/search'),
                 ),
               ),
             ),
+            const SliverToBoxAdapter(child: SizedBox(height: 24)),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                child: _enter(
-                  2,
-                  Card(
-                    clipBehavior: Clip.antiAlias,
-                    child: ListTile(
-                      leading: const CircleAvatar(
-                        backgroundColor: Color(0x1AC73424),
-                        child: Icon(
-                          Icons.event_available_rounded,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                      title: Text(context.l10n.text('Book a Table')),
-                      subtitle: Text(
-                        context.l10n.text(
-                          'Choose your date, time, and party size.',
-                        ),
-                      ),
-                      trailing: Icon(
-                        context.l10n.isArabic
-                            ? Icons.chevron_left_rounded
-                            : Icons.chevron_right_rounded,
-                      ),
-                      onTap: () =>
-                          Navigator.of(context).pushNamed('/reservation'),
-                    ),
-                  ),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: _ReservationShortcut(
+                  onTap: () => Navigator.of(context).pushNamed('/reservation'),
                 ),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 20)),
+            const SliverToBoxAdapter(child: SizedBox(height: 24)),
 
             // ---------- Categories ----------
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _enter(
-                  3,
-                  _SectionHeader(
-                    title: context.l10n.text('Categories'),
-                    onSeeAll: () => setState(() => _selectedCategoryId = null),
-                  ),
+                child: _SectionHeader(
+                  title: 'Categories',
+                  onSeeAll: () => setState(() => _selectedCategoryId = null),
                 ),
               ),
             ),
@@ -242,14 +181,13 @@ class _HomeScreenState extends State<HomeScreen>
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _enter(
-                  3,
-                  CategoryChipList(
-                    categories: categories,
-                    selectedCategoryId: _selectedCategoryId,
-                    onCategorySelected: (category) =>
-                        setState(() => _selectedCategoryId = category.id),
-                  ),
+                child: CategoryChipList(
+                  categories: categories,
+                  selectedCategoryId: _selectedCategoryId,
+                  onCategorySelected: (category) {
+                    HapticFeedback.lightImpact();
+                    setState(() => _selectedCategoryId = category.id);
+                  },
                 ),
               ),
             ),
@@ -258,12 +196,9 @@ class _HomeScreenState extends State<HomeScreen>
             // Featured dishes follow search and category controls so the
             // full menu is quick to reach on first visit.
             SliverToBoxAdapter(
-              child: _enter(
-                4,
-                ChefPicksSection(
-                  featuredItems: chefPicks,
-                  onViewAll: () => Navigator.of(context).pushNamed('/search'),
-                ),
+              child: ChefPicksSection(
+                featuredItems: chefPicks,
+                onViewAll: () => Navigator.of(context).pushNamed('/search'),
               ),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: 26)),
@@ -272,41 +207,43 @@ class _HomeScreenState extends State<HomeScreen>
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _enter(
-                  5,
-                  _SectionHeader(
-                    title: context.l10n.text('Menu Items'),
-                    onSeeAll: () => setState(() => _selectedCategoryId = null),
-                  ),
+                child: _SectionHeader(
+                  title: 'Menu',
+                  onSeeAll: () => setState(() => _selectedCategoryId = null),
                 ),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 12)),
+            const SliverToBoxAdapter(child: SizedBox(height: 16)),
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
-              sliver: SliverList.separated(
-                itemCount: popularItems.isEmpty ? 1 : popularItems.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
-                itemBuilder: (context, index) {
-                  if (popularItems.isEmpty) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 24),
-                      child: Text(
-                        context.l10n.text(
-                          'No popular items in this category yet.',
-                        ),
-                        style: Theme.of(context).textTheme.bodyMedium,
-                        textAlign: TextAlign.center,
-                      ),
-                    );
-                  }
-                  final FoodItemModel item = popularItems[index];
-                  return PopularItemCard(
-                    item: item,
-                    onTap: () => showFoodItemOptionsSheet(context, item),
-                  );
-                },
-              ),
+              sliver: catalog.isLoading || _showMenuSkeleton
+                  ? SliverList.separated(
+                      itemCount: 4,
+                      separatorBuilder: (_, __) => const SizedBox(height: 16),
+                      itemBuilder: (_, __) => const DishCardSkeleton(),
+                    )
+                  : SliverList.separated(
+                      itemCount: popularItems.isEmpty ? 1 : popularItems.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 16),
+                      itemBuilder: (context, index) {
+                        if (popularItems.isEmpty) {
+                          return const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 24),
+                            child: Text(
+                              'No menu items in this category yet.',
+                              style: TextStyle(color: Colors.grey),
+                              textAlign: TextAlign.center,
+                            ),
+                          );
+                        }
+                        final FoodItemModel item = popularItems[index];
+                        return PopularItemCard(
+                          item: item,
+                          englishOnly: true,
+                          onTap: () => showFoodItemOptionsSheet(context, item),
+                        );
+                      },
+                    ),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: 24)),
             SliverToBoxAdapter(
@@ -319,6 +256,18 @@ class _HomeScreenState extends State<HomeScreen>
           ],
         ),
       ),
+      bottomNavigationBar: widget.showBottomNavigationBar
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (cart.itemCount > 0)
+                  _ViewCartBar(itemCount: cart.itemCount, total: cart.total),
+                const _GlassBottomNavigationBar(),
+              ],
+            )
+          : cart.itemCount > 0
+          ? _ViewCartBar(itemCount: cart.itemCount, total: cart.total)
+          : null,
     );
   }
 }
@@ -344,7 +293,7 @@ class _SectionHeader extends StatelessWidget {
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
           child: Text(
-            context.l10n.text('See all'),
+            'See all',
             style: TextStyle(
               color: AppColors.primary,
               fontWeight: FontWeight.w600,
@@ -366,25 +315,87 @@ class _SearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: AppColors.cardSurface,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(20),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(color: AppColors.subtle.withOpacity(0.35)),
           ),
           child: Row(
             children: [
               const Icon(Icons.search_rounded, color: AppColors.subtle),
               const SizedBox(width: 10),
-              Text(
-                context.l10n.text('Search dishes, categories...'),
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(color: AppColors.subtle),
+              Expanded(
+                child: Text(
+                  'Search dishes, categories...',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: AppColors.subtle),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReservationShortcut extends StatelessWidget {
+  const _ReservationShortcut({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.event_available_rounded,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Reserve a table',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Choose a time and guest count',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.secondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 16,
+                color: AppColors.secondary,
               ),
             ],
           ),
@@ -406,65 +417,214 @@ class _CartButton extends StatelessWidget {
       children: [
         Material(
           color: AppColors.cardSurface,
-          shape: const CircleBorder(),
+          borderRadius: BorderRadius.circular(20),
           child: InkWell(
-            customBorder: const CircleBorder(),
+            borderRadius: BorderRadius.circular(20),
             onTap: () => Navigator.of(context).pushNamed('/cart'),
-            child: Semantics(
-              button: true,
-              label: context.l10n.text('Open cart'),
-              child: Container(
-                padding: const EdgeInsets.all(11),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.subtle.withOpacity(0.35)),
+            child: Container(
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.subtle.withOpacity(0.35)),
+              ),
+              child: const Icon(
+                Icons.shopping_bag_outlined,
+                color: AppColors.secondary,
+                size: 22,
+              ),
+            ),
+          ),
+        ),
+        if (itemCount > 0)
+          Positioned(
+            right: -2,
+            top: -4,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: const BoxDecoration(
+                color: AppColors.primary,
+                shape: BoxShape.circle,
+              ),
+              child: Text(
+                '$itemCount',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
                 ),
-                child: const Icon(
-                  Icons.shopping_bag_outlined,
-                  color: AppColors.secondary,
-                  size: 22,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ViewCartBar extends StatelessWidget {
+  const _ViewCartBar({required this.itemCount, required this.total});
+
+  final int itemCount;
+  final double total;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.7),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: Colors.white.withOpacity(0.8)),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primary.withOpacity(0.16),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => Navigator.of(context).pushNamed('/cart'),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: const Icon(
+                          Icons.shopping_bag_outlined,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'View Cart',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
+                              ),
+                            ),
+                            Text(
+                              '$itemCount ${itemCount == 1 ? 'item' : 'items'}',
+                              style: TextStyle(
+                                color: Colors.grey[600],
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        SaudiFormatters.formatSar(total),
+                        style: const TextStyle(
+                          color: AppColors.secondary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Icon(
+                        Icons.arrow_forward_rounded,
+                        color: AppColors.primary,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         ),
-        PositionedDirectional(
-          end: -2,
-          top: -4,
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            switchInCurve: Curves.easeOutBack,
-            switchOutCurve: Curves.easeIn,
-            transitionBuilder: (child, animation) => ScaleTransition(
-              scale: animation,
-              child: FadeTransition(opacity: animation, child: child),
+      ),
+    );
+  }
+}
+
+class _GlassBottomNavigationBar extends StatelessWidget {
+  const _GlassBottomNavigationBar();
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.7),
+            border: Border(
+              top: BorderSide(color: Colors.white.withOpacity(0.8)),
             ),
-            child: itemCount > 0
-                ? Container(
-                    key: ValueKey(itemCount),
-                    constraints: const BoxConstraints(
-                      minWidth: 18,
-                      minHeight: 18,
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    decoration: const BoxDecoration(
-                      color: AppColors.primary,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      '$itemCount',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  )
-                : const SizedBox.shrink(key: ValueKey('empty-cart-badge')),
+          ),
+          child: SafeArea(
+            top: false,
+            child: NavigationBar(
+              height: 80,
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              indicatorColor: AppColors.primary.withOpacity(0.12),
+              indicatorShape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              selectedIndex: 0,
+              onDestinationSelected: (index) {
+                HapticFeedback.lightImpact();
+                switch (index) {
+                  case 1:
+                    Navigator.of(context).pushNamed('/search');
+                  case 2:
+                    Navigator.of(context).pushNamed('/reservation');
+                  case 3:
+                    Navigator.of(context).pushNamed('/profile');
+                }
+              },
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home_rounded),
+                  label: 'Home',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.restaurant_menu_outlined),
+                  selectedIcon: Icon(Icons.restaurant_menu_rounded),
+                  label: 'Menu',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.event_outlined),
+                  selectedIcon: Icon(Icons.event_available_rounded),
+                  label: 'Reserve',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.person_outline_rounded),
+                  selectedIcon: Icon(Icons.person_rounded),
+                  label: 'Profile',
+                ),
+              ],
+            ),
           ),
         ),
-      ],
+      ),
     );
   }
 }

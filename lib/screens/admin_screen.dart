@@ -10,8 +10,8 @@ import '../data/supabase_config.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/branch_provider.dart';
 import '../providers/catalog_provider.dart';
+import '../theme/app_colors.dart';
 import '../utils/saudi_formatters.dart';
-import '../models/reservation.dart';
 import '../widgets/food_item_image.dart';
 
 void _disposeAfterDialog(Iterable<TextEditingController> controllers) {
@@ -406,16 +406,16 @@ class _AdminDashboard extends StatelessWidget {
                 text: ar ? 'الطلبات' : 'Orders',
               ),
               Tab(
-                icon: const Icon(Icons.event_available_rounded),
-                text: ar ? 'الحجوزات' : 'Reservations',
-              ),
-              Tab(
                 icon: const Icon(Icons.restaurant_menu_rounded),
                 text: ar ? 'القائمة' : 'Menu',
               ),
               Tab(
                 icon: const Icon(Icons.storefront_rounded),
                 text: ar ? 'الفروع' : 'Branches',
+              ),
+              const Tab(
+                icon: Icon(Icons.event_available_rounded),
+                text: 'Reservations',
               ),
             ],
           ),
@@ -427,12 +427,14 @@ class _AdminDashboard extends StatelessWidget {
               child: TabBarView(
                 children: [
                   _OrdersTab(repository: repository),
-                  _ReservationsTab(repository: repository),
                   isAdmin
                       ? _MenuTab(repository: repository)
                       : _AdminOnlyMessage(isArabic: ar),
                   isAdmin
                       ? _BranchesTab(repository: repository)
+                      : _AdminOnlyMessage(isArabic: ar),
+                  isAdmin
+                      ? _ReservationsTab(repository: repository)
                       : _AdminOnlyMessage(isArabic: ar),
                 ],
               ),
@@ -523,6 +525,7 @@ class _OrdersTab extends StatefulWidget {
 
 class _OrdersTabState extends State<_OrdersTab> {
   late Future<List<Map<String, dynamic>>> _future;
+  final Map<String, String> _statusOverrides = {};
 
   @override
   void initState() {
@@ -535,6 +538,8 @@ class _OrdersTabState extends State<_OrdersTab> {
   Future<void> _changeStatus(String id, String status) async {
     try {
       await widget.repository.setOrderStatus(id, status);
+      if (!mounted) return;
+      setState(() => _statusOverrides[id] = status);
       _reload();
     } catch (error) {
       if (mounted) _showError(context, error);
@@ -578,7 +583,10 @@ class _OrdersTabState extends State<_OrdersTab> {
             itemBuilder: (context, index) {
               final order = orders[index];
               final id = order['id'] as String;
-              final status = (order['status'] as String?) ?? 'pending';
+              final status =
+                  _statusOverrides[id] ??
+                  (order['status'] as String?) ??
+                  'pending';
               return Card(
                 clipBehavior: Clip.antiAlias,
                 child: ExpansionTile(
@@ -587,7 +595,7 @@ class _OrdersTabState extends State<_OrdersTab> {
                   ),
                   title: Text('${order['order_number'] ?? id.substring(0, 8)}'),
                   subtitle: Text(
-                    '${order['customer_name'] ?? (ar ? 'عميل' : 'Customer')} · ${order['customer_phone'] ?? ''}\n${_dateLabel(context, order['created_at'])} · ${context.l10n.text(order['fulfillment_type']?.toString() ?? '')}',
+                    '${order['customer_name'] ?? (ar ? 'عميل' : 'Customer')} · ${order['customer_phone'] ?? ''}\n${_dateLabel(order['created_at'])} · ${order['fulfillment_type'] ?? ''}',
                   ),
                   trailing: DropdownButton<String>(
                     value: _statuses.contains(status) ? status : 'pending',
@@ -596,7 +604,7 @@ class _OrdersTabState extends State<_OrdersTab> {
                         .map(
                           (value) => DropdownMenuItem(
                             value: value,
-                            child: Text(context.l10n.text(_statusLabel(value))),
+                            child: Text(_statusLabel(value)),
                           ),
                         )
                         .toList(),
@@ -622,11 +630,41 @@ class _OrdersTabState extends State<_OrdersTab> {
                         }
                         return Column(
                           children: [
+                            if (order['branch_name'] != null)
+                              ListTile(
+                                dense: true,
+                                leading: const Icon(Icons.storefront_outlined),
+                                title: Text('Branch: ${order['branch_name']}'),
+                                subtitle: order['branch_address'] == null
+                                    ? null
+                                    : Text('${order['branch_address']}'),
+                              ),
+                            if (order['delivery_details'] is Map)
+                              _orderDetailsTile(order['delivery_details']),
+                            if (order['payment_method'] != null)
+                              ListTile(
+                                dense: true,
+                                leading: const Icon(Icons.payments_outlined),
+                                title: const Text('Payment method'),
+                                subtitle: Text(
+                                  order['payment_method'] as String,
+                                ),
+                              ),
+                            if ((order['order_notes'] as String?)
+                                    ?.trim()
+                                    .isNotEmpty ==
+                                true)
+                              ListTile(
+                                dense: true,
+                                leading: const Icon(Icons.notes_rounded),
+                                title: const Text('Order notes'),
+                                subtitle: Text(order['order_notes'] as String),
+                              ),
                             for (final item in itemSnapshot.data!)
                               ListTile(
                                 dense: true,
                                 title: Text(
-                                  '${item['quantity']} × ${context.l10n.text(item['item_name_snapshot']?.toString() ?? '')}',
+                                  '${item['quantity']} × ${item['item_name_snapshot']}',
                                 ),
                                 subtitle: Text(
                                   '${item['selected_options'] ?? ''} ${item['instructions'] ?? ''}'
@@ -641,31 +679,8 @@ class _OrdersTabState extends State<_OrdersTab> {
                                   ),
                                 ),
                               ),
-                            if (order['payment_method'] != null)
-                              ListTile(
-                                dense: true,
-                                leading: const Icon(Icons.payments_outlined),
-                                title: Text(
-                                  context.l10n.text('Payment Method'),
-                                ),
-                                subtitle: Text(
-                                  context.l10n.text(
-                                    order['payment_method'].toString(),
-                                  ),
-                                ),
-                              ),
-                            if (order['branch_name'] != null)
-                              ListTile(
-                                dense: true,
-                                leading: const Icon(Icons.storefront_outlined),
-                                title: Text(context.l10n.text('Branch')),
-                                subtitle: Text(
-                                  context.l10n.text(
-                                    order['branch_name'].toString(),
-                                  ),
-                                ),
-                              ),
-                            if (order['delivery_address'] != null)
+                            if (order['delivery_address'] != null &&
+                                order['delivery_details'] is! Map)
                               ListTile(
                                 dense: true,
                                 leading: const Icon(Icons.location_on_outlined),
@@ -697,6 +712,202 @@ class _OrdersTabState extends State<_OrdersTab> {
   }
 }
 
+class _ReservationsTab extends StatefulWidget {
+  const _ReservationsTab({required this.repository});
+  final AdminRepository repository;
+
+  @override
+  State<_ReservationsTab> createState() => _ReservationsTabState();
+}
+
+class _ReservationsTabState extends State<_ReservationsTab> {
+  late Future<List<Map<String, dynamic>>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.repository.reservations();
+  }
+
+  void _reload() => setState(() => _future = widget.repository.reservations());
+
+  Future<void> _setStatus(String id, String status) async {
+    await widget.repository.setReservationStatus(id, status);
+    if (mounted) _reload();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return _ErrorPanel(error: snapshot.error!, onRetry: _reload);
+        }
+        final reservations = snapshot.data ?? const [];
+        if (reservations.isEmpty) {
+          return _EmptyPanel(
+            icon: Icons.event_busy_rounded,
+            title: 'No reservations yet',
+            message: 'Customer bookings will appear here for this app session.',
+            onRefresh: _reload,
+          );
+        }
+        return RefreshIndicator(
+          onRefresh: () async => _reload(),
+          child: ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: reservations.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            itemBuilder: (context, index) {
+              final reservation = reservations[index];
+              final id = reservation['id']?.toString() ?? '';
+              final status = reservation['status']?.toString() ?? 'pending';
+              final guests = reservation['guests']?.toString() ?? '—';
+              final date = _reservationDate(reservation['date']);
+              final time = _reservationTime(reservation['time']);
+              final familySection = reservation['is_family_section'] == true;
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          CircleAvatar(
+                            backgroundColor: Theme.of(
+                              context,
+                            ).colorScheme.primaryContainer,
+                            foregroundColor: Theme.of(
+                              context,
+                            ).colorScheme.primary,
+                            child: const Icon(Icons.event_seat_rounded),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '$guests guests',
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.titleMedium,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '$date · $time',
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              ],
+                            ),
+                          ),
+                          _ReservationStatusBadge(status: status),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Chip(
+                        avatar: Icon(
+                          familySection
+                              ? Icons.family_restroom_rounded
+                              : Icons.table_restaurant_rounded,
+                          size: 17,
+                        ),
+                        label: Text(
+                          familySection
+                              ? 'Family Section · Privacy'
+                              : 'Standard seating',
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<String>(
+                        initialValue: _reservationStatuses.contains(status)
+                            ? status
+                            : 'pending',
+                        decoration: const InputDecoration(
+                          labelText: 'Update reservation status',
+                          prefixIcon: Icon(Icons.sync_rounded),
+                        ),
+                        items: _reservationStatuses
+                            .map(
+                              (value) => DropdownMenuItem(
+                                value: value,
+                                child: Text(_statusLabel(value)),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          if (value != null && value != status) {
+                            _setStatus(id, value);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+const _reservationStatuses = ['pending', 'confirmed', 'cancelled'];
+
+class _ReservationStatusBadge extends StatelessWidget {
+  const _ReservationStatusBadge({required this.status});
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = status == 'confirmed'
+        ? AppColors.success
+        : status == 'cancelled'
+        ? Theme.of(context).colorScheme.error
+        : AppColors.secondary;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Text(
+        _statusLabel(status),
+        style: TextStyle(
+          color: color,
+          fontWeight: FontWeight.w700,
+          fontSize: 12,
+        ),
+      ),
+    );
+  }
+}
+
+String _reservationDate(dynamic value) {
+  final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+  if (date == null) return 'Date not set';
+  return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+}
+
+String _reservationTime(dynamic value) {
+  final parts = (value?.toString() ?? '').split(':');
+  if (parts.length < 2) return 'Time not set';
+  final hour = int.tryParse(parts[0]);
+  final minute = int.tryParse(parts[1]);
+  if (hour == null || minute == null) return value.toString();
+  final suffix = hour >= 12 ? 'PM' : 'AM';
+  final hour12 = hour % 12 == 0 ? 12 : hour % 12;
+  return '$hour12:${minute.toString().padLeft(2, '0')} $suffix';
+}
+
 const _statuses = [
   'pending',
   'confirmed',
@@ -706,163 +917,39 @@ const _statuses = [
   'cancelled',
 ];
 
+Widget _orderDetailsTile(dynamic rawDetails) {
+  final details = Map<String, dynamic>.from(rawDetails as Map);
+  final labels = <String, String>{
+    'method': 'Order type',
+    'address': 'Address',
+    'area': 'Area',
+    'car_type': 'Car type',
+    'car_color': 'Car color',
+    'license_plate': 'License plate',
+    'pickup_location': 'Pickup location',
+  };
+  final summary = details.entries
+      .where((entry) => entry.value?.toString().trim().isNotEmpty == true)
+      .map((entry) => '${labels[entry.key] ?? entry.key}: ${entry.value}')
+      .join(' · ');
+  if (summary.isEmpty) return const SizedBox.shrink();
+  return ListTile(
+    dense: true,
+    leading: const Icon(Icons.local_shipping_outlined),
+    title: const Text('Delivery / pickup details'),
+    subtitle: Text(summary),
+  );
+}
+
 String _statusLabel(String status) {
   if (status.isEmpty) return status;
   return status[0].toUpperCase() + status.substring(1);
 }
 
-String _dateLabel(BuildContext context, dynamic value) {
+String _dateLabel(dynamic value) {
   final parsed = DateTime.tryParse(value?.toString() ?? '');
-  if (parsed == null) return '';
-  final local = parsed.toLocal();
-  final localizations = MaterialLocalizations.of(context);
-  return '${localizations.formatMediumDate(local)} · '
-      '${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
+  return parsed?.toLocal().toString().substring(0, 16) ?? '';
 }
-
-class _ReservationsTab extends StatefulWidget {
-  const _ReservationsTab({required this.repository});
-
-  final AdminRepository repository;
-
-  @override
-  State<_ReservationsTab> createState() => _ReservationsTabState();
-}
-
-class _ReservationsTabState extends State<_ReservationsTab> {
-  List<Reservation> _reservations = [];
-  bool _loading = true;
-  Object? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final reservations = await widget.repository.reservations();
-      if (mounted) setState(() => _reservations = reservations);
-    } catch (error) {
-      if (mounted) setState(() => _error = error);
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _changeStatus(String id, String status) async {
-    try {
-      await widget.repository.setReservationStatus(id, status);
-      final reservations = await widget.repository.reservations();
-      if (mounted) setState(() => _reservations = reservations);
-    } catch (error) {
-      if (mounted) _showError(context, error);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_loading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (_error != null) {
-      return _ErrorPanel(error: _error!, onRetry: _load);
-    }
-    if (_reservations.isEmpty) {
-      return _EmptyPanel(
-        icon: Icons.event_busy_outlined,
-        title: context.l10n.text('No reservations yet'),
-        message: context.l10n.text(
-          'Customer bookings will appear here after they are submitted in the app.',
-        ),
-        onRefresh: _load,
-      );
-    }
-
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: _reservations.length,
-        itemBuilder: (context, index) {
-          final reservation = _reservations[index];
-          return Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const CircleAvatar(
-                      child: Icon(Icons.event_available_rounded),
-                    ),
-                    title: Text(
-                      _reservationDateLabel(context, reservation.date),
-                    ),
-                    subtitle: Text(
-                      reservation.time +
-                          ' · ' +
-                          reservation.guests.toString() +
-                          ' ${context.l10n.text(reservation.guests == 1 ? 'guest' : 'guests')}',
-                    ),
-                    trailing: DropdownButton<String>(
-                      value: reservation.status,
-                      underline: const SizedBox.shrink(),
-                      items: [
-                        DropdownMenuItem(
-                          value: 'Pending',
-                          child: Text(context.l10n.text('Pending')),
-                        ),
-                        DropdownMenuItem(
-                          value: 'Confirmed',
-                          child: Text(context.l10n.text('Confirmed')),
-                        ),
-                      ],
-                      onChanged: (value) {
-                        if (value != null && value != reservation.status) {
-                          _changeStatus(reservation.id, value);
-                        }
-                      },
-                    ),
-                  ),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      Chip(
-                        avatar: Icon(
-                          reservation.isFamilySection
-                              ? Icons.family_restroom_rounded
-                              : Icons.chair_alt_outlined,
-                        ),
-                        label: Text(
-                          context.l10n.text(
-                            reservation.isFamilySection
-                                ? 'Family Section'
-                                : 'Family Section not requested',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-String _reservationDateLabel(BuildContext context, DateTime date) =>
-    MaterialLocalizations.of(context).formatMediumDate(date);
 
 class _MenuTab extends StatefulWidget {
   const _MenuTab({required this.repository});
@@ -927,6 +1014,8 @@ class _MenuTabState extends State<_MenuTab> {
       if (widget.repository.isDemo) {
         values['_image_bytes'] = selectedImageBytes;
       } else {
+        // This project has no Storage bucket configured yet, so a picked file
+        // must not be saved as a local path that other customers cannot read.
         values['image_url'] = item?['image_url'];
       }
     }
@@ -937,11 +1026,9 @@ class _MenuTabState extends State<_MenuTab> {
       await _load();
       if (selectedImageBytes != null && !widget.repository.isDemo && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
+          const SnackBar(
             content: Text(
-              context.l10n.text(
-                'The menu item was saved, but gallery images need Supabase Storage before they can be shared with customers.',
-              ),
+              'The menu item was saved, but gallery images need Supabase Storage before they can be shared with customers.',
             ),
           ),
         );
@@ -1105,8 +1192,9 @@ class _MenuThumb extends StatelessWidget {
         child: Image.memory(bytes!, width: 52, height: 52, fit: BoxFit.cover),
       );
     }
-    if (url == null || url!.isEmpty)
+    if (url == null || url!.isEmpty) {
       return const CircleAvatar(child: Icon(Icons.restaurant_rounded));
+    }
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: FoodItemImage(
@@ -1188,9 +1276,7 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(context.l10n.text('Could not open the photo library.')),
-        ),
+        const SnackBar(content: Text('Could not open the photo library.')),
       );
     }
   }
@@ -1457,15 +1543,11 @@ class _ItemOptionsDialogState extends State<_ItemOptionsDialog> {
             children: [
               TextField(
                 controller: nameEn,
-                decoration: InputDecoration(
-                  labelText: context.l10n.text('Name (English)'),
-                ),
+                decoration: const InputDecoration(labelText: 'Name (English)'),
               ),
               TextField(
                 controller: nameAr,
-                decoration: InputDecoration(
-                  labelText: context.l10n.text('Name (Arabic)'),
-                ),
+                decoration: const InputDecoration(labelText: 'Name (Arabic)'),
               ),
               DropdownButtonFormField<String>(
                 value: selectionType,
@@ -1549,24 +1631,18 @@ class _ItemOptionsDialogState extends State<_ItemOptionsDialog> {
           children: [
             TextField(
               controller: en,
-              decoration: InputDecoration(
-                labelText: context.l10n.text('Label (English)'),
-              ),
+              decoration: const InputDecoration(labelText: 'Label (English)'),
             ),
             TextField(
               controller: ar,
-              decoration: InputDecoration(
-                labelText: context.l10n.text('Label (Arabic)'),
-              ),
+              decoration: const InputDecoration(labelText: 'Label (Arabic)'),
             ),
             TextField(
               controller: price,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: InputDecoration(
-                labelText: context.l10n.text('Extra price (SAR)'),
-              ),
+              decoration: const InputDecoration(labelText: 'Extra price (SAR)'),
             ),
           ],
         ),

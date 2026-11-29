@@ -67,7 +67,7 @@ class AdminRepository {
   static final Map<String, List<Map<String, dynamic>>> _demoOptionGroups = {};
   static final List<Map<String, dynamic>> _demoOrders = [];
   static final Map<String, List<Map<String, dynamic>>> _demoOrderItems = {};
-  static final List<Reservation> _localReservations = [];
+  static final List<Map<String, dynamic>> _localReservations = [];
 
   SupabaseClient get _client => client!;
 
@@ -116,7 +116,7 @@ class AdminRepository {
     });
   }
 
-  /// Stores an order and its item snapshots in this app session only.
+  /// Saves an order for the current Local Demo Mode session only.
   Future<void> saveDemoOrder({
     required Map<String, dynamic> order,
     required List<Map<String, dynamic>> items,
@@ -134,22 +134,18 @@ class AdminRepository {
     _demoOrderItems[id] = _copyRows(items);
   }
 
-  /// Stores reservations in memory for the current app session.
+  /// Keeps reservation demos in memory for the current app session.
+  Future<List<Map<String, dynamic>>> reservations() async =>
+      _copyRows(_localReservations);
+
   Future<void> saveLocalReservation(Reservation reservation) async {
-    _localReservations.removeWhere((item) => item.id == reservation.id);
-    _localReservations.insert(0, reservation);
+    _localReservations.removeWhere((row) => row['id'] == reservation.id);
+    _localReservations.insert(0, reservation.toMap());
   }
 
-  Future<List<Reservation>> reservations() async =>
-      List<Reservation>.unmodifiable(_localReservations);
-
   Future<void> setReservationStatus(String id, String status) async {
-    final index = _localReservations.indexWhere((item) => item.id == id);
-    if (index >= 0) {
-      _localReservations[index] = _localReservations[index].copyWith(
-        status: status,
-      );
-    }
+    final index = _localReservations.indexWhere((row) => row['id'] == id);
+    if (index >= 0) _localReservations[index]['status'] = status;
   }
 
   Future<List<Map<String, dynamic>>> categories() async {
