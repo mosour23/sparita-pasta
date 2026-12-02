@@ -23,38 +23,47 @@ class RestaurantBranch {
     this.openingHoursArabic,
   });
 
-  String localizedName(bool arabic) =>
-      arabic && (nameArabic?.isNotEmpty ?? false) ? nameArabic! : nameKey;
+  String localizedName(bool arabic) {
+    final name = arabic && (nameArabic?.trim().isNotEmpty ?? false)
+        ? nameArabic!.trim()
+        : nameKey.trim();
+    return name.replaceAll(
+      RegExp(r'\bAl-Nugra\b', caseSensitive: false),
+      'Al-Nuqra',
+    );
+  }
 
-  String localizedAddress(bool arabic) =>
-      arabic && (addressArabic?.isNotEmpty ?? false)
-          ? addressArabic!
-          : addressKey;
+  String localizedAddress(bool arabic) {
+    final address = arabic && (addressArabic?.trim().isNotEmpty ?? false)
+        ? addressArabic!.trim()
+        : addressKey.trim();
+    return address.replaceAll(
+      RegExp(r'\bhail\b', caseSensitive: false),
+      'Hail',
+    );
+  }
 
-  String localizedOpeningHours(bool arabic) =>
-      (arabic ? openingHoursArabic : openingHoursEnglish) ??
-      'Open daily, 2:00 PM - 3:00 AM';
+  String localizedOpeningHours(bool arabic) {
+    final hours = arabic ? openingHoursArabic : openingHoursEnglish;
+    return hours?.trim().isNotEmpty == true
+        ? hours!.trim()
+        : 'Open daily, 2:00 PM - 3:00 AM';
+  }
 
-  Uri get phoneUri => Uri(
-        scheme: 'tel',
-        path: phone.replaceAll(RegExp(r'\s+'), ''),
-      );
+  Uri get phoneUri =>
+      Uri(scheme: 'tel', path: phone.replaceAll(RegExp(r'\s+'), ''));
 
-  Uri whatsappUri({required bool arabic}) => Uri.https(
-        'wa.me',
-        '/$whatsappNumber',
-        {
-          'text': arabic
-              ? 'مرحبًا، لدي استفسار بخصوص طلب.'
-              : 'Hello, I have a question about an order.',
-        },
-      );
+  Uri whatsappUri({required bool arabic}) =>
+      Uri.https('wa.me', '/$whatsappNumber', {
+        'text': arabic
+            ? 'مرحبًا، لدي استفسار بخصوص طلب.'
+            : 'Hello, I have a question about an order.',
+      });
 
-  Uri get mapUri => Uri.https(
-        'www.google.com',
-        '/maps/search/',
-        {'api': '1', 'query': mapQuery},
-      );
+  Uri get mapUri => Uri.https('www.google.com', '/maps/search/', {
+    'api': '1',
+    'query': mapQuery,
+  });
 }
 
 const restaurantBranches = <RestaurantBranch>[

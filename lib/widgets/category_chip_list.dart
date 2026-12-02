@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_localizations.dart';
 import '../models/category_model.dart';
 import '../theme/app_colors.dart';
 
@@ -22,6 +23,9 @@ class CategoryChipList extends StatelessWidget {
       height: 96,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
+        physics: const ClampingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 4),
         itemCount: categories.length,
         separatorBuilder: (_, __) => const SizedBox(width: 12),
@@ -38,8 +42,11 @@ class CategoryChipList extends StatelessWidget {
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 220),
                 curve: Curves.easeOutCubic,
-                width: 82,
-                padding: const EdgeInsets.symmetric(vertical: 10),
+                constraints: const BoxConstraints(minWidth: 82),
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: isSelected ? AppColors.primary : AppColors.cardSurface,
                   borderRadius: BorderRadius.circular(20),
@@ -59,12 +66,16 @@ class CategoryChipList extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      category.name,
+                      category.localizedName(context.l10n.isArabic),
+                      maxLines: 1,
+                      softWrap: false,
+                      textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
-                        color:
-                            isSelected ? Colors.white : AppColors.textPrimary,
+                        color: isSelected
+                            ? Colors.white
+                            : AppColors.textPrimary,
                       ),
                     ),
                   ],

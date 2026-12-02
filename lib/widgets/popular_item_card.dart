@@ -156,18 +156,23 @@ class PopularItemCard extends StatelessWidget {
                     children: [
                       SizedBox(
                         width: double.infinity,
-                        child: Text(
-                          SaudiFormatters.formatSar(
-                            item.price,
-                            arabic: !englishOnly && context.l10n.isArabic,
-                          ),
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.secondary,
+                        child: Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            SaudiFormatters.formatSar(
+                              item.price,
+                              arabic: !englishOnly && context.l10n.isArabic,
+                              arabicNumerals:
+                                  !englishOnly && context.l10n.isArabic,
+                            ),
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.secondary,
+                            ),
                           ),
                         ),
                       ),

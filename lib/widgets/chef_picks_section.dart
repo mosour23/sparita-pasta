@@ -39,9 +39,9 @@ class ChefPicksSection extends StatelessWidget {
                       child: Text(
                         "Chef's Picks",
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primary,
-                            ),
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -72,9 +72,8 @@ class ChefPicksSection extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             itemCount: featuredItems.length,
             separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (context, index) => _FlashDealCard(
-              item: featuredItems[index],
-            ),
+            itemBuilder: (context, index) =>
+                _FlashDealCard(item: featuredItems[index]),
           ),
         ),
       ],
@@ -107,9 +106,7 @@ class _FlashDealCard extends StatelessWidget {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: BorderSide(
-            color: AppColors.subtle.withValues(alpha: 0.22),
-          ),
+          side: BorderSide(color: AppColors.subtle.withValues(alpha: 0.22)),
         ),
         shadowColor: Colors.transparent,
         child: InkWell(
@@ -135,11 +132,11 @@ class _FlashDealCard extends StatelessWidget {
                     Flexible(
                       child: Text(
                         item.name,
-                        style:
-                            Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary,
-                                ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -149,10 +146,10 @@ class _FlashDealCard extends StatelessWidget {
                       child: Text(
                         item.description,
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w500,
-                              color: Colors.grey[600],
-                              height: 1.4,
-                            ),
+                          fontWeight: FontWeight.w500,
+                          color: Colors.grey[600],
+                          height: 1.4,
+                        ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -162,20 +159,21 @@ class _FlashDealCard extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Flexible(
-                          child: Text(
-                            SaudiFormatters.formatSar(
-                              item.price,
-                              arabic: false,
+                          child: Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: Text(
+                              SaudiFormatters.formatSar(
+                                item.price,
+                                arabic: false,
+                              ),
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    color: AppColors.secondary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(
-                                  color: AppColors.secondary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         Material(

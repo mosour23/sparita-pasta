@@ -32,25 +32,22 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Reservation Details'), findsOneWidget);
+    expect(find.text('Reserve a Table'), findsOneWidget);
     expect(find.text('Date'), findsOneWidget);
     expect(find.text('Time'), findsOneWidget);
-    expect(find.text('Number of Guests'), findsOneWidget);
+    expect(find.text('Number of guests'), findsOneWidget);
     expect(find.text('Family Section (Privacy)'), findsOneWidget);
     expect(find.text('Confirm Reservation'), findsOneWidget);
 
-    final dateAndTimeButtons = find.widgetWithText(TextButton, 'Change');
-    expect(dateAndTimeButtons, findsNWidgets(2));
-
-    await tester.tap(dateAndTimeButtons.first);
+    await tester.tap(find.text('Date').first);
     await tester.pumpAndSettle();
-    expect(find.text('SELECT RESERVATION DATE'), findsOneWidget);
+    expect(find.byType(DatePickerDialog), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
-    await tester.tap(dateAndTimeButtons.last);
+    await tester.tap(find.text('Time').first);
     await tester.pumpAndSettle();
-    expect(find.text('SELECT RESERVATION TIME'), findsOneWidget);
+    expect(find.byType(TimePickerDialog), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
@@ -64,20 +61,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Reservation saved'), findsOneWidget);
-    expect(find.textContaining('Number of Guests: 3'), findsOneWidget);
     expect(
-      find.textContaining('Family Section (Privacy): Requested'),
-      findsOneWidget,
-    );
-    expect(
-      find.textContaining('Saved to Admin > Reservations'),
+      find.text(
+        'This demo reservation is available in Admin > Reservations for this session.',
+      ),
       findsOneWidget,
     );
 
     final reservations = await AdminRepository.demo().reservations();
     expect(reservations, isNotEmpty);
-    expect(reservations.first.guests, 3);
-    expect(reservations.first.isFamilySection, isTrue);
-    expect(reservations.first.status, 'Pending');
+    expect(reservations.first['guests'], 3);
+    expect(reservations.first['is_family_section'], isTrue);
+    expect(reservations.first['status'], 'pending');
   });
 }

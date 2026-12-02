@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/app_localizations.dart';
 import '../models/category_model.dart';
 import '../models/food_item_model.dart';
 import '../providers/cart_provider.dart';
@@ -252,7 +253,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: LoyaltyPointsCard(),
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 40)),
+            SliverPadding(
+              padding: EdgeInsets.only(bottom: cart.itemCount > 0 ? 104 : 40),
+              sliver: const SliverToBoxAdapter(child: SizedBox.shrink()),
+            ),
           ],
         ),
       ),
@@ -535,12 +539,21 @@ class _ViewCartBar extends StatelessWidget {
                           ],
                         ),
                       ),
-                      Text(
-                        SaudiFormatters.formatSar(total),
-                        style: const TextStyle(
-                          color: AppColors.secondary,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Text(
+                          SaudiFormatters.formatSar(
+                            total,
+                            arabic: context.l10n.isArabic,
+                            arabicNumerals: context.l10n.isArabic,
+                          ),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: const TextStyle(
+                            color: AppColors.secondary,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),

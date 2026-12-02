@@ -100,7 +100,8 @@ class AppLocalizations {
     'Search by dish name': 'ابحث باسم الطبق',
     'No dishes found.': 'لم يتم العثور على أطباق.',
     'Your Cart': 'سلة التسوق',
-    'Kitchen Notes / Special Instructions': 'ملاحظات المطبخ / تعليمات خاصة',
+    'Order notes': 'ملاحظات الطلب',
+    'Instructions for this item': 'تعليمات لهذا الصنف',
     'No onions, extra spicy': 'بدون بصل، حار جدًا',
     'Total Price': 'السعر الإجمالي',
     'Proceed to Checkout': 'المتابعة إلى الدفع',
@@ -138,8 +139,8 @@ class AppLocalizations {
         'هذا العرض لا يجمع بيانات البطاقة ولا يستقبل أي دفعة.',
     'Sample balance; no account is connected.':
         'رصيد تجريبي؛ لا يوجد حساب عميل مرتبط.',
-    'Delivery fee is not configured; the total excludes it.':
-        'رسوم التوصيل غير محددة في العرض؛ الإجمالي لا يشملها.',
+    'Delivery charges are not included in this demo total.':
+        'رسوم التوصيل غير مشمولة في إجمالي هذا العرض التجريبي.',
     'Order summary': 'ملخص الطلب',
     'Create Demo Order': 'إنشاء طلب تجريبي',
     'Order placed successfully': 'تم إرسال الطلب بنجاح',
@@ -231,6 +232,10 @@ class AppLocalizations {
     'Extra cheese': 'جبن إضافي',
     'Extra chicken': 'دجاج إضافي',
     'Extra shrimp': 'روبيان إضافي',
+    'Price TBD': 'السعر يُحدد لاحقًا',
+    'Free': 'مجانًا',
+    'Snacks': 'وجبات خفيفة',
+    'Sauces': 'الصلصات',
     'Could not open this link.': 'تعذر فتح هذا الرابط.',
     'Car Type': 'نوع السيارة',
     'Car Color': 'لون السيارة',

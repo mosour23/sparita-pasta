@@ -20,7 +20,7 @@ class ProfileScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.text('Restaurant Profile'))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 20, 104),
         children: [
           const _RestaurantHero(),
           const SizedBox(height: 24),
@@ -82,11 +82,7 @@ class ProfileScreen extends StatelessWidget {
                     ? 'إدارة الطلبات والقائمة والفروع'
                     : 'Manage orders, menu, and branches',
               ),
-              trailing: Icon(
-                context.l10n.isArabic
-                    ? Icons.chevron_left_rounded
-                    : Icons.chevron_right_rounded,
-              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => Navigator.of(context).pushNamed('/admin'),
             ),
           ),
@@ -296,7 +292,14 @@ class _SectionHeading extends StatelessWidget {
       children: [
         Icon(icon, color: AppColors.primary, size: 22),
         const SizedBox(width: 8),
-        Text(title, style: Theme.of(context).textTheme.titleLarge),
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+        ),
       ],
     );
   }

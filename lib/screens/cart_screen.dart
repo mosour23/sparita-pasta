@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/app_localizations.dart';
 import '../providers/cart_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/saudi_formatters.dart';
@@ -39,115 +40,130 @@ class _CartScreenState extends State<CartScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: Scaffold(
-        appBar: AppBar(title: const Text('Your Cart')),
-        body: Consumer<CartProvider>(
-          builder: (context, cart, child) => cart.items.isEmpty
-              ? const _EmptyCart()
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-                  children: [
-                    ...cart.items.map((line) => _CartLine(
-                          line: line,
-                          notesController: _controllerFor(line),
-                          onQuantityChanged: (quantity) =>
-                              cart.updateQuantity(line.cartKey, quantity),
-                          onNotesChanged: (notes) =>
-                              cart.updateSpecialInstructions(
-                            line.cartKey,
-                            notes,
-                          ),
-                          onRemove: () => cart.removeItem(line.cartKey),
-                        )),
-                    const SizedBox(height: 12),
-                    Text('Kitchen Notes / Special Instructions',
-                        style: Theme.of(context).textTheme.titleMedium),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _orderNotesController,
-                      minLines: 3,
-                      maxLines: 5,
-                      onChanged: cart.updateOrderNotes,
-                      decoration: InputDecoration(
-                        hintText: 'No onions, extra spicy',
-                        alignLabelWithHint: true,
-                        prefixIcon: Icon(Icons.edit_note_rounded),
+    return Scaffold(
+      appBar: AppBar(title: Text(context.l10n.text('Your Cart'))),
+      body: Consumer<CartProvider>(
+        builder: (context, cart, child) => cart.items.isEmpty
+            ? const _EmptyCart()
+            : ListView(
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 20, 32),
+                children: [
+                  ...cart.items.map(
+                    (line) => _CartLine(
+                      line: line,
+                      notesController: _controllerFor(line),
+                      onQuantityChanged: (quantity) =>
+                          cart.updateQuantity(line.cartKey, quantity),
+                      onNotesChanged: (notes) =>
+                          cart.updateSpecialInstructions(line.cartKey, notes),
+                      onRemove: () => cart.removeItem(line.cartKey),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _orderNotesController,
+                    minLines: 3,
+                    maxLines: 5,
+                    onChanged: cart.updateOrderNotes,
+                    decoration: InputDecoration(
+                      labelText: context.l10n.text('Order notes'),
+                      hintText: context.l10n.text('No onions, extra spicy'),
+                      alignLabelWithHint: true,
+                      prefixIcon: Icon(Icons.edit_note_rounded),
+                    ),
+                  ),
+                ],
+              ),
+      ),
+      bottomNavigationBar: Consumer<CartProvider>(
+        builder: (context, cart, child) => cart.items.isEmpty
+            ? const SizedBox.shrink()
+            : ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(20),
+                ),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.7),
+                      border: Border(
+                        top: BorderSide(color: Colors.white.withOpacity(0.8)),
                       ),
                     ),
-                  ],
-                ),
-        ),
-        bottomNavigationBar: Consumer<CartProvider>(
-          builder: (context, cart, child) => cart.items.isEmpty
-              ? const SizedBox.shrink()
-              : ClipRRect(
-                  borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(20)),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.7),
-                        border: Border(
-                          top: BorderSide(color: Colors.white.withOpacity(0.8)),
-                        ),
-                      ),
-                      child: SafeArea(
-                        minimum: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text('Total Price',
-                                    style:
-                                        Theme.of(context).textTheme.titleLarge),
-                                Text(
-                                  SaudiFormatters.formatSar(
-                                    cart.total,
-                                    arabic: false,
+                    child: SafeArea(
+                      minimum: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  context.l10n.text('Total Price'),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.titleLarge,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Flexible(
+                                child: Directionality(
+                                  textDirection: TextDirection.ltr,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      SaudiFormatters.formatSar(
+                                        cart.total,
+                                        arabic: context.l10n.isArabic,
+                                        arabicNumerals: context.l10n.isArabic,
+                                      ),
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge
+                                          ?.copyWith(
+                                            color: AppColors.secondary,
+                                          ),
+                                    ),
                                   ),
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleLarge
-                                      ?.copyWith(color: AppColors.secondary),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Container(
+                            width: double.infinity,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(20),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Theme.of(
+                                    context,
+                                  ).primaryColor.withOpacity(0.3),
+                                  blurRadius: 24,
+                                  offset: const Offset(0, 8),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 12),
-                            Container(
-                              width: double.infinity,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(20),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Theme.of(context)
-                                        .primaryColor
-                                        .withOpacity(0.3),
-                                    blurRadius: 24,
-                                    offset: const Offset(0, 8),
-                                  ),
-                                ],
-                              ),
-                              child: ElevatedButton.icon(
-                                onPressed: () {
-                                  HapticFeedback.mediumImpact();
-                                  Navigator.of(context).pushNamed('/checkout');
-                                },
-                                icon: const Icon(Icons.arrow_forward_rounded),
-                                label: const Text('Proceed to Checkout'),
+                            child: ElevatedButton.icon(
+                              onPressed: () {
+                                HapticFeedback.mediumImpact();
+                                Navigator.of(context).pushNamed('/checkout');
+                              },
+                              icon: const Icon(Icons.arrow_forward_rounded),
+                              label: Text(
+                                context.l10n.text('Proceed to Checkout'),
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
-        ),
+              ),
       ),
     );
   }
@@ -194,34 +210,38 @@ class _CartLine extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        line.item.name,
-                        style:
-                            Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
+                        line.item.localizedName(context.l10n.isArabic),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        line.item.description,
+                        line.item.localizedDescription(context.l10n.isArabic),
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Colors.grey[600],
-                              height: 1.4,
-                            ),
+                          color: Colors.grey[600],
+                          height: 1.4,
+                        ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                       if (line.selectedOptions.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         Text(
-                          'Options: ${line.selectedOptions.map((option) => line.item.optionLabel(option, false)).join(', ')}',
+                          '${context.l10n.text('Options')}: ${line.selectedOptions.map((option) => context.l10n.text(line.item.optionLabel(option, context.l10n.isArabic))).join(', ')}',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
                       const SizedBox(height: 4),
-                      Text(
-                        SaudiFormatters.formatSar(
-                          line.unitPrice,
-                          arabic: false,
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Text(
+                          SaudiFormatters.formatSar(
+                            line.unitPrice,
+                            arabic: context.l10n.isArabic,
+                            arabicNumerals: context.l10n.isArabic,
+                          ),
+                          maxLines: 1,
+                          softWrap: false,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -268,7 +288,7 @@ class _CartLine extends StatelessWidget {
               controller: notesController,
               onChanged: onNotesChanged,
               decoration: InputDecoration(
-                labelText: 'Special instructions',
+                labelText: context.l10n.text('Instructions for this item'),
                 prefixIcon: Icon(Icons.edit_note_rounded),
               ),
             ),
@@ -289,12 +309,14 @@ class _QuantityButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton.filledTonal(
       onPressed: onPressed,
+      tooltip: icon == Icons.remove ? 'Decrease quantity' : 'Increase quantity',
       icon: Icon(icon, size: 18),
-      visualDensity: VisualDensity.compact,
       style: IconButton.styleFrom(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(48, 48),
+        padding: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
     );
   }
@@ -312,10 +334,8 @@ class _EmptyCart extends StatelessWidget {
           tween: Tween(begin: 0.94, end: 1),
           duration: const Duration(milliseconds: 360),
           curve: Curves.easeOutCubic,
-          builder: (context, scale, child) => Transform.scale(
-            scale: scale,
-            child: child,
-          ),
+          builder: (context, scale, child) =>
+              Transform.scale(scale: scale, child: child),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: Card(
@@ -331,13 +351,18 @@ class _EmptyCart extends StatelessWidget {
                         color: AppColors.primary.withValues(alpha: 0.1),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.shopping_bag_outlined,
-                          size: 38, color: AppColors.primary),
+                      child: const Icon(
+                        Icons.shopping_bag_outlined,
+                        size: 38,
+                        color: AppColors.primary,
+                      ),
                     ),
                     const SizedBox(height: 18),
-                    Text('Your cart is empty',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.titleLarge),
+                    Text(
+                      'Your cart is empty',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
                     const SizedBox(height: 8),
                     Text(
                       'Add something delicious from the menu and it will appear here.',

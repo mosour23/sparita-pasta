@@ -533,7 +533,11 @@ class _OrdersTabState extends State<_OrdersTab> {
     _future = widget.repository.orders();
   }
 
-  void _reload() => setState(() => _future = widget.repository.orders());
+  void _reload() {
+    setState(() {
+      _future = widget.repository.orders();
+    });
+  }
 
   Future<void> _changeStatus(String id, String status) async {
     try {
@@ -729,7 +733,11 @@ class _ReservationsTabState extends State<_ReservationsTab> {
     _future = widget.repository.reservations();
   }
 
-  void _reload() => setState(() => _future = widget.repository.reservations());
+  void _reload() {
+    setState(() {
+      _future = widget.repository.reservations();
+    });
+  }
 
   Future<void> _setStatus(String id, String status) async {
     await widget.repository.setReservationStatus(id, status);
@@ -1768,7 +1776,11 @@ class _BranchesTabState extends State<_BranchesTab> {
     _future = widget.repository.branches();
   }
 
-  void _reload() => setState(() => _future = widget.repository.branches());
+  void _reload() {
+    setState(() {
+      _future = widget.repository.branches();
+    });
+  }
 
   Future<void> _edit(Map<String, dynamic> branch) async {
     final fields = <String, TextEditingController>{

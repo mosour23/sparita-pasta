@@ -252,7 +252,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   value: dialogContext.l10n.text(
                     branch.localizedName(dialogContext.l10n.isArabic),
                   ),
-                  valueDirection: TextDirection.ltr,
                   singleLine: true,
                 ),
                 _ReviewValue(
@@ -766,7 +765,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       const SizedBox(height: 8),
                       Text(
                         context.l10n.text(
-                          'Delivery fee is not configured; the total excludes it.',
+                          'Delivery charges are not included in this demo total.',
                         ),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
@@ -891,51 +890,53 @@ class _CheckoutBottomBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         minimum: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Flexible(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 760),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
+        child: Align(
+          alignment: Alignment.center,
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: IntrinsicHeight(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Text(
-                            context.l10n.text('Total'),
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
+                        Text(
+                          context.l10n.text('Total'),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium,
                         ),
-                        Flexible(
-                          child: Directionality(
-                            textDirection: TextDirection.ltr,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: Text(
-                                SaudiFormatters.formatSar(
-                                  total,
-                                  arabic: context.l10n.isArabic,
-                                  arabicNumerals: context.l10n.isArabic,
-                                ),
-                                maxLines: 1,
-                                softWrap: false,
-                                style: Theme.of(context).textTheme.titleLarge
-                                    ?.copyWith(
-                                      color: AppColors.secondary,
-                                      fontWeight: FontWeight.w800,
-                                    ),
+                        const SizedBox(height: 2),
+                        Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(
+                              SaudiFormatters.formatSar(
+                                total,
+                                arabic: context.l10n.isArabic,
+                                arabicNumerals: context.l10n.isArabic,
                               ),
+                              maxLines: 1,
+                              softWrap: false,
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(
+                                    color: AppColors.secondary,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
-                    SizedBox(
+                  ),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: SizedBox(
                       width: double.infinity,
                       child: FilledButton.icon(
                         onPressed: enabled ? onPressed : null,
@@ -950,11 +951,11 @@ class _CheckoutBottomBar extends StatelessWidget {
                         ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -1530,18 +1531,36 @@ class _SummaryLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: Theme.of(context).textTheme.bodyLarge),
-        Text(
-          SaudiFormatters.formatSarSigned(
-            amount,
-            arabic: context.l10n.isArabic,
-            arabicNumerals: context.l10n.isArabic,
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodyLarge,
           ),
-          style: Theme.of(
-            context,
-          ).textTheme.bodyLarge?.copyWith(color: valueColor),
+        ),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(
+                SaudiFormatters.formatSarSigned(
+                  amount,
+                  arabic: context.l10n.isArabic,
+                  arabicNumerals: context.l10n.isArabic,
+                ),
+                maxLines: 1,
+                softWrap: false,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyLarge?.copyWith(color: valueColor),
+              ),
+            ),
+          ),
         ),
       ],
     );

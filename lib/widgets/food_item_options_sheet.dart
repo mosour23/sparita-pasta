@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/app_localizations.dart';
 import '../models/food_item_model.dart';
 import '../providers/cart_provider.dart';
 import '../theme/app_colors.dart';
@@ -17,6 +18,7 @@ Future<void> showFoodItemOptionsSheet(
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
+    barrierColor: Colors.black54,
     builder: (sheetContext) => _FoodItemOptionsSheet(item: item),
   );
 }
@@ -96,175 +98,185 @@ class _FoodItemOptionsSheetState extends State<_FoodItemOptionsSheet> {
   Widget build(BuildContext context) {
     final item = widget.item;
 
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: SafeArea(
-        top: false,
-        left: false,
-        right: false,
-        child: Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            bottom: MediaQuery.viewInsetsOf(context).bottom + 20,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Hero(
-                      tag: 'dish_image_${item.id}',
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: FoodItemImage(
-                          assetPath: item.imageAsset,
-                          networkUrl: item.imageUrl,
-                          width: 92,
-                          height: 92,
-                          fit: BoxFit.cover,
-                        ),
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(
+          20,
+          0,
+          20,
+          MediaQuery.viewInsetsOf(context).bottom + 20,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Hero(
+                    tag: 'dish_image_${item.id}',
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: FoodItemImage(
+                        assetPath: item.imageAsset,
+                        networkUrl: item.imageUrl,
+                        width: 92,
+                        height: 92,
+                        fit: BoxFit.cover,
                       ),
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.name,
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            item.description,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(
-                                  color: Colors.grey[600],
-                                  height: 1.4,
-                                ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.localizedName(context.l10n.isArabic),
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          item.localizedDescription(context.l10n.isArabic),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: Colors.grey[600], height: 1.4),
+                        ),
+                        const SizedBox(height: 6),
+                        Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(
                             SaudiFormatters.formatSar(
                               item.price + _selectedExtraPrice,
-                              arabic: false,
+                              arabic: context.l10n.isArabic,
+                              arabicNumerals: context.l10n.isArabic,
                             ),
+                            maxLines: 1,
+                            softWrap: false,
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(color: AppColors.secondary),
                           ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                if (!item.usesManagedOptions && !_isDrink)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.secondary.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      'Sample options for this demo. Availability and extra prices must be confirmed by the restaurant.',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                if (item.usesManagedOptions && !_isDrink)
-                  ..._buildManagedOptions(item),
-                if (!item.usesManagedOptions && !_isDrink && _isPasta) ...[
-                  const SizedBox(height: 18),
-                  _OptionGroup(
-                    title: 'Pasta style',
-                    options: const ['Penne', 'Fettuccine', 'Spaghetti'],
-                    selectedOption: _pastaStyle,
-                    onSelected: (value) => setState(() => _pastaStyle = value),
-                  ),
-                  const SizedBox(height: 12),
-                  _OptionGroup(
-                    title: 'Sauce preference',
-                    options: const ['Creamy sauce', 'Red sauce', 'Pesto sauce'],
-                    selectedOption: _sauce,
-                    onSelected: (value) => setState(() => _sauce = value),
-                  ),
-                ],
-                if (!item.usesManagedOptions && !_isDrink) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    'Optional extras',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  ...const [
-                    'Extra cheese',
-                    'Extra chicken',
-                    'Extra shrimp',
-                  ].map(
-                    (extra) => CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      title: Text(extra),
-                      value: _extras.contains(extra),
-                      onChanged: (selected) {
-                        HapticFeedback.lightImpact();
-                        setState(() {
-                          if (selected == true) {
-                            _extras.add(extra);
-                          } else {
-                            _extras.remove(extra);
-                          }
-                        });
-                      },
+                        ),
+                      ],
                     ),
                   ),
                 ],
-                const SizedBox(height: 12),
+              ),
+              const SizedBox(height: 18),
+              if (!item.usesManagedOptions && !_isDrink)
                 Container(
                   width: double.infinity,
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
+                    color: AppColors.secondary.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Theme.of(context).primaryColor.withOpacity(0.3),
-                        blurRadius: 24,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
                   ),
-                  child: FilledButton.icon(
-                    onPressed: _selectionsAreValid
-                        ? () {
-                            HapticFeedback.mediumImpact();
-                            final messenger = ScaffoldMessenger.of(context);
-                            context.read<CartProvider>().addItem(
-                              item,
-                              selectedOptions: _selectedOptions,
-                            );
-                            Navigator.of(context).pop();
-                            messenger
-                              ..hideCurrentSnackBar()
-                              ..showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'Added ${item.name} to your cart.',
-                                  ),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                          }
-                        : null,
-                    icon: const Icon(Icons.add_shopping_cart_rounded),
-                    label: Text(
-                      'Add to Cart · ${SaudiFormatters.formatSar(item.price + _selectedExtraPrice)}',
+                  child: Text(
+                    context.l10n.text(
+                      'Sample options for this demo. Availability and extra prices must be confirmed by the restaurant.',
                     ),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              if (item.usesManagedOptions && !_isDrink)
+                ..._buildManagedOptions(item),
+              if (!item.usesManagedOptions && !_isDrink && _isPasta) ...[
+                const SizedBox(height: 18),
+                _OptionGroup(
+                  title: context.l10n.text('Pasta style'),
+                  options: const ['Penne', 'Fettuccine', 'Spaghetti'],
+                  selectedOption: _pastaStyle,
+                  onSelected: (value) => setState(() => _pastaStyle = value),
+                ),
+                const SizedBox(height: 12),
+                _OptionGroup(
+                  title: context.l10n.text('Sauce preference'),
+                  options: const ['Creamy sauce', 'Red sauce', 'Pesto sauce'],
+                  selectedOption: _sauce,
+                  onSelected: (value) => setState(() => _sauce = value),
+                ),
+              ],
+              if (!item.usesManagedOptions && !_isDrink) ...[
+                const SizedBox(height: 12),
+                Text(
+                  context.l10n.text('Optional extras'),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                ...const ['Extra cheese', 'Extra chicken', 'Extra shrimp'].map(
+                  (extra) => CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(context.l10n.text(extra)),
+                    secondary: _ExtraPriceTag(
+                      label: context.l10n.text('Price TBD'),
+                    ),
+                    value: _extras.contains(extra),
+                    onChanged: (selected) {
+                      HapticFeedback.lightImpact();
+                      setState(() {
+                        if (selected == true) {
+                          _extras.add(extra);
+                        } else {
+                          _extras.remove(extra);
+                        }
+                      });
+                    },
                   ),
                 ),
               ],
-            ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Theme.of(context).primaryColor.withOpacity(0.3),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: FilledButton.icon(
+                  onPressed: _selectionsAreValid
+                      ? () {
+                          HapticFeedback.mediumImpact();
+                          final messenger = ScaffoldMessenger.of(context);
+                          context.read<CartProvider>().addItem(
+                            item,
+                            selectedOptions: _selectedOptions,
+                          );
+                          Navigator.of(context).pop();
+                          messenger
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  context.l10n.addedToCart(
+                                    item.localizedName(context.l10n.isArabic),
+                                  ),
+                                ),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                        }
+                      : null,
+                  icon: const Icon(Icons.add_shopping_cart_rounded),
+                  label: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        '${context.l10n.text('Add to Cart')} · ${SaudiFormatters.formatSar(item.price + _selectedExtraPrice, arabic: context.l10n.isArabic, arabicNumerals: context.l10n.isArabic)}',
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -275,14 +287,17 @@ class _FoodItemOptionsSheetState extends State<_FoodItemOptionsSheet> {
     if (item.optionGroups.isEmpty) {
       return [
         const SizedBox(height: 12),
-        Text('Options', style: Theme.of(context).textTheme.titleMedium),
+        Text(
+          context.l10n.text('Options'),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
       ];
     }
     return [
       for (final group in item.optionGroups) ...[
         const SizedBox(height: 16),
         Text(
-          '${group.localizedName(false)}${group.isRequired ? ' · Required' : ''}',
+          '${group.localizedName(context.l10n.isArabic)}${group.isRequired ? ' · ${context.l10n.text('Required')}' : ''}',
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 6),
@@ -295,15 +310,15 @@ class _FoodItemOptionsSheetState extends State<_FoodItemOptionsSheet> {
                   .contains(choice.id),
               onChanged: (selected) =>
                   _selectManagedChoice(group, choice, selected == true),
-              title: Text(choice.localizedLabel(false)),
-              secondary: choice.priceDelta == 0
-                  ? null
-                  : Text(
-                      SaudiFormatters.formatSarSigned(
+              title: Text(choice.localizedLabel(context.l10n.isArabic)),
+              secondary: _ExtraPriceTag(
+                label: choice.priceDelta == 0
+                    ? context.l10n.text('Free')
+                    : SaudiFormatters.formatSarSigned(
                         choice.priceDelta,
-                        arabic: false,
+                        arabic: context.l10n.isArabic,
                       ),
-                    ),
+              ),
             )
         else
           Wrap(
@@ -317,13 +332,35 @@ class _FoodItemOptionsSheetState extends State<_FoodItemOptionsSheet> {
                   onSelected: (selected) =>
                       _selectManagedChoice(group, choice, selected),
                   label: Text(
-                    '${choice.localizedLabel(false)}${choice.priceDelta == 0 ? '' : ' (${SaudiFormatters.formatSarSigned(choice.priceDelta)})'}',
+                    '${choice.localizedLabel(context.l10n.isArabic)}${choice.priceDelta == 0 ? '' : ' (${SaudiFormatters.formatSarSigned(choice.priceDelta, arabic: context.l10n.isArabic)})'}',
+                    textDirection: TextDirection.ltr,
                   ),
                 ),
             ],
           ),
       ],
     ];
+  }
+}
+
+class _ExtraPriceTag extends StatelessWidget {
+  const _ExtraPriceTag({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.secondary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Text(label, maxLines: 1, softWrap: false),
+      ),
+    );
   }
 }
 
@@ -353,7 +390,7 @@ class _OptionGroup extends StatelessWidget {
           children: options
               .map(
                 (option) => ChoiceChip(
-                  label: Text(option),
+                  label: Text(context.l10n.text(option)),
                   selected: selectedOption == option,
                   onSelected: (_) {
                     HapticFeedback.lightImpact();

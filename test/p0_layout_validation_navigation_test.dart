@@ -33,21 +33,29 @@ void main() {
         await tester.pumpWidget(_checkoutApp(locale: locale, textScale: 1.8));
         await tester.pumpAndSettle();
 
+        final l10n = AppLocalizations(locale);
+
         expect(
           Directionality.of(tester.element(find.byType(CheckoutScreen))),
           locale.languageCode == 'ar' ? TextDirection.rtl : TextDirection.ltr,
         );
 
-        await tester.tap(
-          find.text(AppLocalizations(locale).text('Place Order')),
-        );
+        await tester.tap(find.text(l10n.text('Place Order')));
         await tester.pumpAndSettle();
 
-        expect(
-          find.text(AppLocalizations(locale).text('Required')),
-          findsNWidgets(4),
+        expect(find.text(l10n.text('Required')), findsNWidgets(4));
+        expect(find.text(l10n.text('Demo order saved')), findsNothing);
+
+        final loyaltyHeadline = tester.getRect(
+          find.text(l10n.loyaltyPointsAvailable(320)),
         );
-        expect(tester.takeException(), isNull);
+        final loyaltyBadge = tester.getRect(find.text(l10n.text('DEMO')));
+        expect(loyaltyHeadline.overlaps(loyaltyBadge), isFalse);
+
+        final placeOrder = tester.getRect(find.text(l10n.text('Place Order')));
+        expect(placeOrder.left, greaterThanOrEqualTo(0));
+        expect(placeOrder.right, lessThanOrEqualTo(360));
+        _expectNoFlutterException(tester);
       },
     );
 
@@ -63,14 +71,25 @@ void main() {
           Directionality.of(tester.element(find.byType(PaymentScreen))),
           locale.languageCode == 'ar' ? TextDirection.rtl : TextDirection.ltr,
         );
+        final paymentScroll = find.descendant(
+          of: find.byType(PaymentScreen),
+          matching: find.byType(SingleChildScrollView),
+        );
+        expect(tester.getSize(paymentScroll).height, greaterThan(0));
         expect(find.byType(TextFormField), findsNWidgets(3));
+
+        final payButton = tester.getRect(
+          find.text(AppLocalizations(locale).text('Pay & Confirm Order')),
+        );
+        expect(payButton.left, greaterThanOrEqualTo(0));
+        expect(payButton.right, lessThanOrEqualTo(360));
 
         await tester.tap(
           find.text(AppLocalizations(locale).text('Pay & Confirm Order')),
         );
         await tester.pumpAndSettle();
 
-        expect(tester.takeException(), isNull);
+        _expectNoFlutterException(tester);
       },
     );
 
@@ -127,8 +146,12 @@ void main() {
         expect(find.text('Demo Customer'), findsOneWidget);
         expect(find.text('0501234567'), findsOneWidget);
         expect(find.text('12 Demo Street, Demo District'), findsOneWidget);
-        expect(find.text('Restaurant branch'), findsOneWidget);
+        final branchLabel = l10n.text('Restaurant branch');
+        expect(find.text(branchLabel), findsOneWidget);
         expect(find.text('Al-Nuqra Branch'), findsOneWidget);
+        final branchLabelRect = tester.getRect(find.text(branchLabel));
+        final branchNameRect = tester.getRect(find.text('Al-Nuqra Branch'));
+        expect(branchNameRect.top, greaterThan(branchLabelRect.bottom));
         expect(
           find.text(
             SaudiFormatters.formatSar(
@@ -145,7 +168,68 @@ void main() {
               .maxLines,
           1,
         );
-        expect(tester.takeException(), isNull);
+        expect(
+          Directionality.of(
+            tester.element(find.text(order['order_number'] as String)),
+          ),
+          TextDirection.ltr,
+        );
+        expect(
+          Directionality.of(tester.element(find.text('0501234567'))),
+          TextDirection.ltr,
+        );
+        final formattedTotal = SaudiFormatters.formatSar(
+          15,
+          arabic: locale.languageCode == 'ar',
+          arabicNumerals: locale.languageCode == 'ar',
+        );
+        expect(
+          Directionality.of(tester.element(find.text(formattedTotal))),
+          TextDirection.ltr,
+        );
+        _expectNoFlutterException(tester);
+      },
+    );
+
+    testWidgets(
+      'checkout confirmation shows entered customer details in ${locale.languageCode}',
+      (tester) async {
+        _setViewport(tester);
+        await tester.pumpWidget(_checkoutApp(locale: locale, textScale: 1.2));
+        await tester.pumpAndSettle();
+
+        final l10n = AppLocalizations(locale);
+        await _enterCheckoutValue(
+          tester,
+          l10n.text('Full name'),
+          'Sam Example',
+        );
+        await _enterCheckoutValue(
+          tester,
+          l10n.text('Contact phone'),
+          '0501234567',
+        );
+        await _enterCheckoutValue(
+          tester,
+          l10n.text('Street and building'),
+          '12 Demo Street',
+        );
+        await _enterCheckoutValue(
+          tester,
+          l10n.text('District / area'),
+          'Demo District',
+        );
+        tester.testTextInput.hide();
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text(l10n.text('Place Order')));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.text('Demo order saved')), findsOneWidget);
+        expect(find.text('Sam Example').last, findsOneWidget);
+        expect(find.text('0501234567').last, findsOneWidget);
+        expect(find.text('12 Demo Street, Demo District'), findsOneWidget);
+        _expectNoFlutterException(tester);
       },
     );
   }
@@ -176,10 +260,34 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(AdminScreen), findsOneWidget);
       expect(find.text('Orders'), findsOneWidget);
-      expect(find.text('No demo orders yet'), findsOneWidget);
-      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text('Reservations').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reservations').first);
+      await tester.pumpAndSettle();
+      expect(find.text('No reservations yet'), findsOneWidget);
+      _expectNoFlutterException(tester);
     },
   );
+
+  testWidgets('checkout named route returns to the previous screen', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    await tester.pumpWidget(_checkoutNavigationApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open Checkout'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CheckoutScreen), findsOneWidget);
+    expect(find.text('Checkout'), findsOneWidget);
+    _expectNoFlutterException(tester);
+
+    Navigator.of(tester.element(find.byType(CheckoutScreen))).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('Open Checkout'), findsOneWidget);
+    expect(find.byType(CheckoutScreen), findsNothing);
+    _expectNoFlutterException(tester);
+  });
 
   testWidgets('Arabic tab navigation and Reserve content use RTL', (
     tester,
@@ -208,7 +316,7 @@ void main() {
       Directionality.of(tester.element(find.byType(ProfileScreen))),
       TextDirection.rtl,
     );
-    expect(tester.takeException(), isNull);
+    _expectNoFlutterException(tester);
   });
 }
 
@@ -217,6 +325,23 @@ void _setViewport(WidgetTester tester) {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
+}
+
+void _expectNoFlutterException(WidgetTester tester) {
+  expect(tester.takeException(), isNull);
+}
+
+Future<void> _enterCheckoutValue(
+  WidgetTester tester,
+  String label,
+  String value,
+) async {
+  final field = find.widgetWithText(TextFormField, label);
+  expect(field, findsOneWidget);
+  await tester.ensureVisible(field);
+  await tester.pumpAndSettle();
+  await tester.enterText(field, value);
+  await tester.pumpAndSettle();
 }
 
 Widget _checkoutApp({required Locale locale, required double textScale}) {
@@ -235,6 +360,32 @@ Widget _checkoutApp({required Locale locale, required double textScale}) {
   );
 }
 
+Widget _checkoutNavigationApp() {
+  final cart = CartProvider()..addItem(FoodItemModel.mockPopular().first);
+  return MultiProvider(
+    providers: [
+      ChangeNotifierProvider<CartProvider>.value(value: cart),
+      ChangeNotifierProvider(create: (_) => LoyaltyProvider()),
+      ChangeNotifierProvider(create: (_) => BranchProvider()),
+    ],
+    child: _localizedMaterialApp(
+      locale: const Locale('en', 'SA'),
+      textScale: 1.2,
+      routes: {'/checkout': (_) => const CheckoutScreen()},
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: FilledButton(
+              onPressed: () => Navigator.of(context).pushNamed('/checkout'),
+              child: const Text('Open Checkout'),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 Widget _paymentApp({required Locale locale, required double textScale}) {
   return MultiProvider(
     providers: [
@@ -245,8 +396,8 @@ Widget _paymentApp({required Locale locale, required double textScale}) {
       locale: locale,
       textScale: textScale,
       home: const PaymentScreen(
-        order: const {'order_number': 'DEMO-1234567890', 'total_sar': 15.0},
-        items: const [],
+        order: {'order_number': 'DEMO-1234567890', 'total_sar': 15.0},
+        items: [],
       ),
     ),
   );
@@ -256,6 +407,7 @@ Widget _localizedMaterialApp({
   required Locale locale,
   required double textScale,
   required Widget home,
+  Map<String, WidgetBuilder> routes = const {},
 }) {
   return MaterialApp(
     locale: locale,
@@ -274,5 +426,6 @@ Widget _localizedMaterialApp({
       child: child!,
     ),
     home: home,
+    routes: routes,
   );
 }
