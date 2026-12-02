@@ -118,145 +118,169 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       body: SafeArea(
-        child: CustomScrollView(
-          slivers: [
-            if (catalog.loadError != null)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                  child: MaterialBanner(
-                    content: const Text(
-                      'Could not load the live menu; showing demo items.',
-                    ),
-                    leading: const Icon(Icons.cloud_off_outlined),
-                    actions: [
-                      TextButton(
-                        onPressed: catalog.load,
-                        child: const Text('Retry'),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            CustomScrollView(
+              slivers: [
+                if (catalog.loadError != null)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                      child: MaterialBanner(
+                        content: const Text(
+                          'Could not load the live menu; showing demo items.',
+                        ),
+                        leading: const Icon(Icons.cloud_off_outlined),
+                        actions: [
+                          TextButton(
+                            onPressed: catalog.load,
+                            child: const Text('Retry'),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
+                  ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                    child: Text(
+                      'What are you craving today?',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
                   ),
                 ),
-              ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-                child: Text(
-                  'What are you craving today?',
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-              ),
-            ),
 
-            // ---------- Search bar ----------
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _SearchField(
-                  onTap: () => Navigator.of(context).pushNamed('/search'),
+                // ---------- Search bar ----------
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: _SearchField(
+                      onTap: () => Navigator.of(context).pushNamed('/search'),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 24)),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _ReservationShortcut(
-                  onTap: () => Navigator.of(context).pushNamed('/reservation'),
+                const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: _ReservationShortcut(
+                      onTap: () =>
+                          Navigator.of(context).pushNamed('/reservation'),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                const SliverToBoxAdapter(child: SizedBox(height: 24)),
 
-            // ---------- Categories ----------
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _SectionHeader(
-                  title: 'Categories',
-                  onSeeAll: () => setState(() => _selectedCategoryId = null),
+                // ---------- Categories ----------
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: _SectionHeader(
+                      title: 'Categories',
+                      onSeeAll: () =>
+                          setState(() => _selectedCategoryId = null),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 12)),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: CategoryChipList(
-                  categories: categories,
-                  selectedCategoryId: _selectedCategoryId,
-                  onCategorySelected: (category) {
-                    HapticFeedback.lightImpact();
-                    setState(() => _selectedCategoryId = category.id);
-                  },
-                ),
-              ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 26)),
-
-            // Featured dishes follow search and category controls so the
-            // full menu is quick to reach on first visit.
-            SliverToBoxAdapter(
-              child: ChefPicksSection(
-                featuredItems: chefPicks,
-                onViewAll: () => Navigator.of(context).pushNamed('/search'),
-              ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 26)),
-
-            // ---------- Popular items ----------
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _SectionHeader(
-                  title: 'Menu',
-                  onSeeAll: () => setState(() => _selectedCategoryId = null),
-                ),
-              ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 16)),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              sliver: catalog.isLoading || _showMenuSkeleton
-                  ? SliverList.separated(
-                      itemCount: 4,
-                      separatorBuilder: (_, __) => const SizedBox(height: 16),
-                      itemBuilder: (_, __) => const DishCardSkeleton(),
-                    )
-                  : SliverList.separated(
-                      itemCount: popularItems.isEmpty ? 1 : popularItems.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 16),
-                      itemBuilder: (context, index) {
-                        if (popularItems.isEmpty) {
-                          return const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 24),
-                            child: Text(
-                              'No menu items in this category yet.',
-                              style: TextStyle(color: Colors.grey),
-                              textAlign: TextAlign.center,
-                            ),
-                          );
-                        }
-                        final FoodItemModel item = popularItems[index];
-                        return PopularItemCard(
-                          item: item,
-                          englishOnly: true,
-                          onTap: () => showFoodItemOptionsSheet(context, item),
-                        );
+                const SliverToBoxAdapter(child: SizedBox(height: 12)),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: CategoryChipList(
+                      categories: categories,
+                      selectedCategoryId: _selectedCategoryId,
+                      onCategorySelected: (category) {
+                        HapticFeedback.lightImpact();
+                        setState(() => _selectedCategoryId = category.id);
                       },
                     ),
+                  ),
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 26)),
+
+                // Featured dishes follow search and category controls so the
+                // full menu is quick to reach on first visit.
+                SliverToBoxAdapter(
+                  child: ChefPicksSection(
+                    featuredItems: chefPicks,
+                    onViewAll: () => Navigator.of(context).pushNamed('/search'),
+                  ),
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 26)),
+
+                // ---------- Popular items ----------
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: _SectionHeader(
+                      title: 'Menu',
+                      onSeeAll: () =>
+                          setState(() => _selectedCategoryId = null),
+                    ),
+                  ),
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  sliver: catalog.isLoading || _showMenuSkeleton
+                      ? SliverList.separated(
+                          itemCount: 4,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 16),
+                          itemBuilder: (_, __) => const DishCardSkeleton(),
+                        )
+                      : SliverList.separated(
+                          itemCount: popularItems.isEmpty
+                              ? 1
+                              : popularItems.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 16),
+                          itemBuilder: (context, index) {
+                            if (popularItems.isEmpty) {
+                              return const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 24),
+                                child: Text(
+                                  'No menu items in this category yet.',
+                                  style: TextStyle(color: Colors.grey),
+                                  textAlign: TextAlign.center,
+                                ),
+                              );
+                            }
+                            final FoodItemModel item = popularItems[index];
+                            return PopularItemCard(
+                              item: item,
+                              onTap: () =>
+                                  showFoodItemOptionsSheet(context, item),
+                            );
+                          },
+                        ),
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: LoyaltyPointsCard(),
+                  ),
+                ),
+                SliverPadding(
+                  padding: EdgeInsets.only(
+                    bottom: cart.itemCount > 0 ? 96 : 40,
+                  ),
+                  sliver: const SliverToBoxAdapter(child: SizedBox.shrink()),
+                ),
+              ],
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 24)),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: LoyaltyPointsCard(),
+            if (!widget.showBottomNavigationBar && cart.itemCount > 0)
+              PositionedDirectional(
+                start: 16,
+                end: 16,
+                bottom: 12,
+                child: _ViewCartBar(
+                  itemCount: cart.itemCount,
+                  total: cart.total,
+                ),
               ),
-            ),
-            SliverPadding(
-              padding: EdgeInsets.only(bottom: cart.itemCount > 0 ? 104 : 40),
-              sliver: const SliverToBoxAdapter(child: SizedBox.shrink()),
-            ),
           ],
         ),
       ),
@@ -269,8 +293,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 const _GlassBottomNavigationBar(),
               ],
             )
-          : cart.itemCount > 0
-          ? _ViewCartBar(itemCount: cart.itemCount, total: cart.total)
           : null,
     );
   }

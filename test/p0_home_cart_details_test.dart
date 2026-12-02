@@ -244,7 +244,7 @@ void main() {
             .whereType<SliverPadding>()
             .any(
               (widget) =>
-                  widget.padding.resolve(TextDirection.ltr).bottom == 104,
+                  widget.padding.resolve(TextDirection.ltr).bottom == 96,
             ),
         isTrue,
       );
@@ -266,6 +266,68 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('priced optional extras appear and contribute to cart totals', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    final item = FoodItemModel(
+      id: 'priced_pasta',
+      name: 'Pesto Pasta',
+      description: 'Pasta with pesto sauce',
+      categoryId: 'cat_pasta',
+      price: 15,
+      rating: 4.5,
+      imageAsset: '',
+      extraPrices: const {
+        'Extra cheese': 2.5,
+        'Extra chicken': 0,
+        'Extra shrimp': 4,
+      },
+    );
+    await tester.pumpWidget(const RestaurantApp());
+    await tester.pumpAndSettle();
+    final homeContext = tester.element(find.byType(HomeScreen));
+    final cart = Provider.of<CartProvider>(homeContext, listen: false);
+    showFoodItemOptionsSheet(homeContext, item);
+    await tester.pumpAndSettle();
+
+    expect(find.text('+ SAR 2.50'), findsOneWidget);
+    expect(find.text('+ SAR 4.00'), findsOneWidget);
+    expect(find.text('Price TBD'), findsOneWidget);
+
+    await tester.tap(find.text('Extra cheese'));
+    await tester.pumpAndSettle();
+    const addWithExtraPrice = 'Add to Cart · SAR 17.50';
+    expect(find.text(addWithExtraPrice), findsOneWidget);
+    await tester.ensureVisible(find.text(addWithExtraPrice));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(addWithExtraPrice));
+    await tester.pumpAndSettle();
+    expect(cart.total, 17.5);
+    expect(cart.items.single.selectedOptions, contains('Extra cheese'));
+    expect(tester.takeException(), isNull);
+  });
+
+  test('Supabase food items read numeric optional extra prices', () {
+    final item = FoodItemModel.fromSupabase({
+      'id': 'priced',
+      'name_en': 'Pasta',
+      'description_en': '',
+      'category_id': 'cat_pasta',
+      'price_sar': 15,
+      'option_groups': const [],
+      'extra_prices': const {
+        'Extra cheese': 2.5,
+        'Extra chicken': '4.0',
+        'Extra shrimp': null,
+      },
+    });
+
+    expect(item.optionPrice('Extra cheese'), 2.5);
+    expect(item.optionPrice('Extra chicken'), 4);
+    expect(item.optionPrice('Extra shrimp'), 0);
+  });
 }
 
 void _setViewport(WidgetTester tester) {

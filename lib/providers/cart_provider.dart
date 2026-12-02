@@ -17,10 +17,11 @@ class CartItem {
 
   String get cartKey => '${item.id}::${selectedOptions.join('|')}';
 
-  double get unitPrice =>
-      item.price +
-      selectedOptions.fold<double>(
-          0, (sum, optionId) => sum + item.optionPrice(optionId));
+  double get selectedOptionsPrice => selectedOptions.fold<double>(
+    0,
+    (sum, optionId) => sum + item.optionPrice(optionId),
+  );
+  double get unitPrice => item.price + selectedOptionsPrice;
   double get total => unitPrice * quantity;
 }
 

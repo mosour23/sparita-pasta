@@ -413,9 +413,9 @@ class _AdminDashboard extends StatelessWidget {
                 icon: const Icon(Icons.storefront_rounded),
                 text: ar ? 'الفروع' : 'Branches',
               ),
-              const Tab(
+              Tab(
                 icon: Icon(Icons.event_available_rounded),
-                text: 'Reservations',
+                text: context.l10n.text('Reservations'),
               ),
             ],
           ),

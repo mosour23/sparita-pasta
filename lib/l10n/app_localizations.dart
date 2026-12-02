@@ -99,6 +99,37 @@ class AppLocalizations {
     'Search dishes': 'ابحث عن الأطباق',
     'Search by dish name': 'ابحث باسم الطبق',
     'No dishes found.': 'لم يتم العثور على أطباق.',
+    'No dishes found': 'لم يتم العثور على أطباق.',
+    'Popular Items': 'الأطباق الشائعة',
+    'Popular items will appear here when the menu is available.':
+        'ستظهر الأطباق الشائعة هنا عند توفر القائمة.',
+    'Try another dish name or check your spelling.':
+        'جرّب اسم طبق آخر أو تحقق من طريقة الكتابة.',
+    'Reservations': 'الحجوزات',
+    'Reserve a Table': 'احجز طاولة',
+    'Make it a special occasion': 'اجعلها مناسبة مميزة',
+    'Choose a date, time, and the space that suits your group.':
+        'اختر التاريخ والوقت والمكان المناسب لمجموعتك.',
+    'SELECT A RESERVATION TIME': 'اختر وقت الحجز',
+    'Reservation saved': 'تم حفظ الحجز',
+    'This demo reservation is available in Admin > Reservations for this session.':
+        'هذا الحجز التجريبي متاح في إدارة المطعم > الحجوزات خلال هذه الجلسة.',
+    'Continue': 'متابعة',
+    'Date and time': 'التاريخ والوقت',
+    'Date': 'التاريخ',
+    'Time': 'الوقت',
+    'Your party': 'مجموعتك',
+    'Number of guests': 'عدد الضيوف',
+    'Select up to 12 guests': 'اختر حتى ١٢ ضيفًا',
+    'Remove one guest': 'إزالة ضيف',
+    'Add one guest': 'إضافة ضيف',
+    'Family Section (Privacy)': 'قسم العائلات (للمزيد من الخصوصية)',
+    'Request a family section for added privacy.':
+        'اطلب قسم العائلات لمزيد من الخصوصية.',
+    'Demo booking: your request is saved in this app session and can be reviewed by the admin.':
+        'حجز تجريبي: تم حفظ طلبك في جلسة التطبيق ويمكن للإدارة مراجعته.',
+    'Saving reservation…': 'جارٍ حفظ الحجز…',
+    'Confirm Reservation': 'تأكيد الحجز',
     'Your Cart': 'سلة التسوق',
     'Order notes': 'ملاحظات الطلب',
     'Instructions for this item': 'تعليمات لهذا الصنف',
@@ -290,6 +321,24 @@ class AppLocalizations {
     'Caesar Salad': 'سلطة سيزر',
     'Fresh romaine, parmesan, croutons, and Caesar dressing':
         'خس روماني طازج مع البارميزان والخبز المحمص وصلصة السيزر',
+    'Tomato Bruschetta': 'بروشيتا الطماطم',
+    'Toasted bread topped with tomato, basil, and olive oil':
+        'خبز محمص مع الطماطم والريحان وزيت الزيتون',
+    'Crispy Chicken Bites': 'قطع دجاج مقرمشة',
+    'Bite-size crispy chicken served with a dipping sauce':
+        'قطع دجاج مقرمشة بحجم اللقمة تقدم مع صلصة للتغميس',
+    'Loaded Potato Wedges': 'بطاطس ودجز محشوة',
+    'Seasoned potato wedges topped with melted cheese':
+        'شرائح بطاطس متبلة مغطاة بالجبن الذائب',
+    'Crispy Shrimp Bites': 'لقيمات روبيان مقرمشة',
+    'Crispy shrimp bites served with a creamy dip':
+        'لقيمات روبيان مقرمشة تقدم مع صلصة كريمية',
+    'Creamy Alfredo Sauce': 'صلصة ألفريدو كريمية',
+    'A rich and creamy sauce served on the side':
+        'صلصة غنية وكريمية تقدم جانبيًا',
+    'Spicy Arrabbiata Sauce': 'صلصة أرابياتا حارة',
+    'A bold tomato and chili sauce served on the side':
+        'صلصة طماطم وفلفل حار تقدم جانبيًا',
     'Crispy romaine, parmesan, signature dressing':
         'خس روماني مقرمش، بارميزان، وتتبيلة خاصة',
     'Margherita': 'بيتزا مارغريتا',

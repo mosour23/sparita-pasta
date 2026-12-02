@@ -15,6 +15,7 @@ class FoodItemModel {
   final String? imageUrl;
   final List<String> allergenCodes;
   final List<FoodItemOptionGroup> optionGroups;
+  final Map<String, double?> extraPrices;
   final bool usesManagedOptions;
 
   const FoodItemModel({
@@ -31,6 +32,7 @@ class FoodItemModel {
     this.imageUrl,
     this.allergenCodes = const [],
     this.optionGroups = const [],
+    this.extraPrices = const {},
     this.usesManagedOptions = false,
   });
 
@@ -48,7 +50,7 @@ class FoodItemModel {
         if (choice.id == optionId) return choice.priceDelta;
       }
     }
-    return 0;
+    return extraPrices[optionId] ?? 0;
   }
 
   String optionLabel(String optionId, bool arabic) {
@@ -63,6 +65,7 @@ class FoodItemModel {
   factory FoodItemModel.fromSupabase(Map<String, dynamic> row) {
     final rawGroups = row['option_groups'] as List? ?? const [];
     final rawAllergens = row['allergen_codes'] as List? ?? const [];
+    final rawExtraPrices = row['extra_prices'] as Map? ?? const {};
     final image = row['image_url']?.toString();
     final isBundledAsset = image?.startsWith('assets/') ?? false;
     return FoodItemModel(
@@ -82,6 +85,14 @@ class FoodItemModel {
           .map((value) => FoodItemOptionGroup.fromSupabase(
               Map<String, dynamic>.from(value as Map)))
           .toList(),
+      extraPrices: rawExtraPrices.map(
+        (key, value) => MapEntry(
+          key.toString(),
+          value is num
+              ? value.toDouble()
+              : double.tryParse(value?.toString() ?? ''),
+        ),
+      ),
       usesManagedOptions: true,
     );
   }

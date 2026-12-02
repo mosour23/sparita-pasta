@@ -32,6 +32,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   final TextEditingController _carColorController = TextEditingController();
   final TextEditingController _licensePlateController = TextEditingController();
   final TextEditingController _promoCodeController = TextEditingController();
+  final FocusNode _customerNameFocusNode = FocusNode();
+  final FocusNode _customerPhoneFocusNode = FocusNode();
+  final FocusNode _deliveryAddressFocusNode = FocusNode();
+  final FocusNode _deliveryAreaFocusNode = FocusNode();
+  final FocusNode _carTypeFocusNode = FocusNode();
+  final FocusNode _carColorFocusNode = FocusNode();
+  final FocusNode _licensePlateFocusNode = FocusNode();
 
   static const String _demoPromoCode = 'DEMO10';
   String? _appliedPromoCode;
@@ -51,6 +58,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _carColorController.dispose();
     _licensePlateController.dispose();
     _promoCodeController.dispose();
+    _customerNameFocusNode.dispose();
+    _customerPhoneFocusNode.dispose();
+    _deliveryAddressFocusNode.dispose();
+    _deliveryAreaFocusNode.dispose();
+    _carTypeFocusNode.dispose();
+    _carColorFocusNode.dispose();
+    _licensePlateFocusNode.dispose();
     super.dispose();
   }
 
@@ -88,7 +102,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Future<void> _placeOrder() async {
     final formIsValid = _formKey.currentState?.validate() ?? false;
-    if (!formIsValid) return;
+    if (!formIsValid) {
+      await _focusFirstInvalidRequiredField();
+      return;
+    }
 
     final CartProvider cart = context.read<CartProvider>();
     final LoyaltyProvider loyalty = context.read<LoyaltyProvider>();
@@ -370,6 +387,38 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
+  Future<void> _focusFirstInvalidRequiredField() async {
+    final requiredFields = <(TextEditingController, FocusNode)>[
+      if (_deliveryMethod == 'Car Pickup')
+        (_carTypeController, _carTypeFocusNode),
+      if (_deliveryMethod == 'Car Pickup')
+        (_carColorController, _carColorFocusNode),
+      if (_deliveryMethod == 'Car Pickup')
+        (_licensePlateController, _licensePlateFocusNode),
+      (_customerNameController, _customerNameFocusNode),
+      (_customerPhoneController, _customerPhoneFocusNode),
+      if (_deliveryMethod == 'Delivery')
+        (_deliveryAddressController, _deliveryAddressFocusNode),
+      if (_deliveryMethod == 'Delivery')
+        (_deliveryAreaController, _deliveryAreaFocusNode),
+    ];
+
+    for (final (controller, focusNode) in requiredFields) {
+      if (controller.text.trim().isNotEmpty) continue;
+      final fieldContext = focusNode.context;
+      if (fieldContext != null) {
+        await Scrollable.ensureVisible(
+          fieldContext,
+          alignment: 0.25,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+      focusNode.requestFocus();
+      return;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final CartProvider cart = context.watch<CartProvider>();
@@ -416,6 +465,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         appBar: AppBar(title: Text(context.l10n.text('Checkout'))),
         body: Form(
           key: _formKey,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),
@@ -488,6 +538,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         carColorController: _carColorController,
                         licensePlateController: _licensePlateController,
                         validator: (value) => _required(context, value),
+                        carTypeFocusNode: _carTypeFocusNode,
+                        carColorFocusNode: _carColorFocusNode,
+                        licensePlateFocusNode: _licensePlateFocusNode,
                       ),
                     ],
                     const SizedBox(height: 20),
@@ -495,6 +548,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     const SizedBox(height: 10),
                     TextFormField(
                       controller: _customerNameController,
+                      focusNode: _customerNameFocusNode,
                       autofillHints: const [],
                       textCapitalization: TextCapitalization.words,
                       validator: (value) => _required(context, value),
@@ -506,6 +560,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _customerPhoneController,
+                      focusNode: _customerPhoneFocusNode,
                       autofillHints: const [],
                       keyboardType: TextInputType.phone,
                       textDirection: TextDirection.ltr,
@@ -523,6 +578,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       const SizedBox(height: 10),
                       TextFormField(
                         controller: _deliveryAddressController,
+                        focusNode: _deliveryAddressFocusNode,
                         autofillHints: const [],
                         textCapitalization: TextCapitalization.sentences,
                         validator: (value) => _required(context, value),
@@ -534,6 +590,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: _deliveryAreaController,
+                        focusNode: _deliveryAreaFocusNode,
                         autofillHints: const [],
                         textCapitalization: TextCapitalization.words,
                         validator: (value) => _required(context, value),
@@ -1388,12 +1445,18 @@ class _CarDetailsFields extends StatelessWidget {
   final TextEditingController carColorController;
   final TextEditingController licensePlateController;
   final String? Function(String?) validator;
+  final FocusNode carTypeFocusNode;
+  final FocusNode carColorFocusNode;
+  final FocusNode licensePlateFocusNode;
 
   const _CarDetailsFields({
     required this.carTypeController,
     required this.carColorController,
     required this.licensePlateController,
     required this.validator,
+    required this.carTypeFocusNode,
+    required this.carColorFocusNode,
+    required this.licensePlateFocusNode,
   });
 
   @override
@@ -1402,6 +1465,7 @@ class _CarDetailsFields extends StatelessWidget {
       children: [
         TextFormField(
           controller: carTypeController,
+          focusNode: carTypeFocusNode,
           validator: validator,
           decoration: InputDecoration(
             labelText: context.l10n.text('Car Type'),
@@ -1411,6 +1475,7 @@ class _CarDetailsFields extends StatelessWidget {
         const SizedBox(height: 12),
         TextFormField(
           controller: carColorController,
+          focusNode: carColorFocusNode,
           validator: validator,
           decoration: InputDecoration(
             labelText: context.l10n.text('Car Color'),
@@ -1420,6 +1485,7 @@ class _CarDetailsFields extends StatelessWidget {
         const SizedBox(height: 12),
         TextFormField(
           controller: licensePlateController,
+          focusNode: licensePlateFocusNode,
           validator: validator,
           decoration: InputDecoration(
             labelText: context.l10n.text('License Plate'),

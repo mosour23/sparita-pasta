@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/food_item_model.dart';
+import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
 import '../utils/saudi_formatters.dart';
 import 'food_item_image.dart';
@@ -37,7 +38,7 @@ class ChefPicksSection extends StatelessWidget {
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
-                        "Chef's Picks",
+                        context.l10n.text("Chef's Picks"),
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w800,
                           color: AppColors.primary,
@@ -53,7 +54,7 @@ class ChefPicksSection extends StatelessWidget {
                 GestureDetector(
                   onTap: onViewAll,
                   child: Text(
-                    'See all',
+                    context.l10n.text('See all'),
                     style: TextStyle(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w600,
@@ -131,7 +132,9 @@ class _FlashDealCard extends StatelessWidget {
                     const SizedBox(height: 10),
                     Flexible(
                       child: Text(
-                        item.name,
+                        context.l10n.text(
+                          item.localizedName(context.l10n.isArabic),
+                        ),
                         style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(
                               fontWeight: FontWeight.w700,
@@ -144,7 +147,9 @@ class _FlashDealCard extends StatelessWidget {
                     const SizedBox(height: 6),
                     Flexible(
                       child: Text(
-                        item.description,
+                        context.l10n.text(
+                          item.localizedDescription(context.l10n.isArabic),
+                        ),
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w500,
                           color: Colors.grey[600],
@@ -164,7 +169,8 @@ class _FlashDealCard extends StatelessWidget {
                             child: Text(
                               SaudiFormatters.formatSar(
                                 item.price,
-                                arabic: false,
+                                arabic: context.l10n.isArabic,
+                                arabicNumerals: context.l10n.isArabic,
                               ),
                               style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(
@@ -198,9 +204,9 @@ class _FlashDealCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Positioned(
+              PositionedDirectional(
                 top: 8,
-                right: 8,
+                end: 8,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -211,7 +217,7 @@ class _FlashDealCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    "CHEF'S PICK",
+                    context.l10n.text("CHEF'S PICK"),
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 11,

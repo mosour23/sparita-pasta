@@ -17,6 +17,7 @@ import 'package:restaurant_ordering_app/screens/home_screen.dart';
 import 'package:restaurant_ordering_app/screens/payment_screen.dart';
 import 'package:restaurant_ordering_app/screens/reservation_screen.dart';
 import 'package:restaurant_ordering_app/screens/profile_screen.dart';
+import 'package:restaurant_ordering_app/screens/search_screen.dart';
 import 'package:restaurant_ordering_app/theme/app_theme.dart';
 import 'package:restaurant_ordering_app/utils/saudi_formatters.dart';
 
@@ -44,7 +45,23 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text(l10n.text('Required')), findsNWidgets(4));
+        final nameField = find.widgetWithText(
+          TextFormField,
+          l10n.text('Full name'),
+        );
+        final editableName = find.descendant(
+          of: nameField,
+          matching: find.byType(EditableText),
+        );
+        expect(
+          tester.widget<EditableText>(editableName).focusNode.hasFocus,
+          isTrue,
+        );
         expect(find.text(l10n.text('Demo order saved')), findsNothing);
+
+        await tester.enterText(nameField, 'Sam Example');
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.text('Required')), findsNWidgets(3));
 
         final loyaltyHeadline = tester.getRect(
           find.text(l10n.loyaltyPointsAvailable(320)),
@@ -269,6 +286,44 @@ void main() {
     },
   );
 
+  testWidgets('tab-embedded Home keeps content visible with a populated cart', (
+    tester,
+  ) async {
+    _setViewport(tester);
+    await tester.pumpWidget(const RestaurantApp());
+    await tester.pumpAndSettle();
+
+    final home = find.byType(HomeScreen);
+    final homeContext = tester.element(home);
+    Provider.of<CartProvider>(
+      homeContext,
+      listen: false,
+    ).addItem(FoodItemModel.mockPopular().first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Menu').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchScreen), findsOneWidget);
+    await tester.tap(find.text('Home').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('What are you craving today?'), findsOneWidget);
+    expect(find.text('View Cart'), findsOneWidget);
+    final homeScaffold = tester.widget<Scaffold>(
+      find.descendant(of: home, matching: find.byType(Scaffold)).first,
+    );
+    expect(homeScaffold.bottomNavigationBar, isNull);
+
+    final cartRect = tester.getRect(find.text('View Cart'));
+    final headlineRect = tester.getRect(
+      find.text('What are you craving today?'),
+    );
+    final bottomNavigationRect = tester.getRect(find.byType(NavigationBar));
+    expect(cartRect.overlaps(headlineRect), isFalse);
+    expect(cartRect.bottom, lessThanOrEqualTo(bottomNavigationRect.top));
+    _expectNoFlutterException(tester);
+  });
+
   testWidgets('checkout named route returns to the previous screen', (
     tester,
   ) async {
@@ -301,14 +356,30 @@ void main() {
     ).setLanguageCode('ar');
     await tester.pumpAndSettle();
 
+    expect(find.text('مختارات الشيف'), findsOneWidget);
+    expect(find.text('سلطة سيزر'), findsOneWidget);
+
+    await tester.tap(find.text('القائمة'));
+    await tester.pumpAndSettle();
+    expect(find.text('ابحث عن الأطباق'), findsOneWidget);
+    expect(find.text('الأطباق الشائعة'), findsOneWidget);
+    expect(find.text('سلطة سيزر'), findsOneWidget);
+
+    Navigator.of(tester.element(find.byType(SearchScreen))).pushNamed('/admin');
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminScreen), findsOneWidget);
+    expect(find.text('الحجوزات'), findsOneWidget);
+    Navigator.of(tester.element(find.byType(AdminScreen))).pop();
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('حجز'));
     await tester.pumpAndSettle();
     expect(
       Directionality.of(tester.element(find.byType(ReservationScreen))),
       TextDirection.rtl,
     );
-    expect(find.text('Make it a special occasion'), findsOneWidget);
-    expect(find.text('Confirm Reservation'), findsOneWidget);
+    expect(find.text('اجعلها مناسبة مميزة'), findsOneWidget);
+    expect(find.text('تأكيد الحجز'), findsOneWidget);
 
     await tester.tap(find.text('الملف الشخصي'));
     await tester.pumpAndSettle();

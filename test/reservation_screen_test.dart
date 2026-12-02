@@ -74,4 +74,52 @@ void main() {
     expect(reservations.first['is_family_section'], isTrue);
     expect(reservations.first['status'], 'pending');
   });
+
+  testWidgets('reservation form and confirmation are localized in Arabic', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const locale = Locale('ar', 'SA');
+    final l10n = AppLocalizations(locale);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: locale,
+        supportedLocales: const [Locale('en', 'SA'), Locale('ar', 'SA')],
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+        ],
+        home: const ReservationScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.text('Reserve a Table')), findsOneWidget);
+    expect(find.text(l10n.text('Date and time')), findsOneWidget);
+    expect(find.text(l10n.text('Number of guests')), findsOneWidget);
+    expect(find.text(l10n.text('Family Section (Privacy)')), findsOneWidget);
+    expect(find.text(l10n.text('Confirm Reservation')), findsOneWidget);
+    expect(
+      Directionality.of(tester.element(find.byType(ReservationScreen))),
+      TextDirection.rtl,
+    );
+
+    await tester.tap(find.text(l10n.text('Confirm Reservation')));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.text('Reservation saved')), findsOneWidget);
+    expect(
+      find.text(
+        l10n.text(
+          'This demo reservation is available in Admin > Reservations for this session.',
+        ),
+      ),
+      findsOneWidget,
+    );
+  });
 }

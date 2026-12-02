@@ -209,7 +209,7 @@ class _FoodItemOptionsSheetState extends State<_FoodItemOptionsSheet> {
                     dense: true,
                     title: Text(context.l10n.text(extra)),
                     secondary: _ExtraPriceTag(
-                      label: context.l10n.text('Price TBD'),
+                      label: _extraPriceLabel(extra, context),
                     ),
                     value: _extras.contains(extra),
                     onChanged: (selected) {
@@ -281,6 +281,17 @@ class _FoodItemOptionsSheetState extends State<_FoodItemOptionsSheet> {
         ),
       ),
     );
+  }
+
+  String _extraPriceLabel(String extra, BuildContext context) {
+    final price = widget.item.extraPrices[extra];
+    if (price == null || price <= 0) return context.l10n.text('Price TBD');
+    final formatted = SaudiFormatters.formatSar(
+      price,
+      arabic: context.l10n.isArabic,
+      arabicNumerals: context.l10n.isArabic,
+    );
+    return '+ $formatted';
   }
 
   List<Widget> _buildManagedOptions(FoodItemModel item) {
