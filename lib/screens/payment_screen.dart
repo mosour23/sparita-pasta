@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../data/admin_repository.dart';
 import '../l10n/app_localizations.dart';
+import '../models/restaurant_branch.dart';
 import '../providers/cart_provider.dart';
 import '../providers/loyalty_provider.dart';
 import '../theme/app_colors.dart';
@@ -357,7 +358,7 @@ Future<void> completeLocalDemoOrder(
 
   context.read<CartProvider>().clear();
   context.read<LoyaltyProvider>().clearRedeemedReward();
-  await showDemoOrderSuccessDialog(context, order: order);
+  await showDemoOrderSuccessDialog(context, order: order, items: items);
   if (context.mounted) {
     Navigator.of(context).popUntil((route) => route.isFirst);
   }
@@ -366,13 +367,22 @@ Future<void> completeLocalDemoOrder(
 Future<void> showDemoOrderSuccessDialog(
   BuildContext context, {
   required Map<String, dynamic> order,
+  List<Map<String, dynamic>> items = const [],
 }) async {
   final orderNumber = order['order_number']?.toString() ?? 'DEMO';
   final total = (order['total_sar'] as num?)?.toDouble() ?? 0;
   final customerName = order['customer_name']?.toString().trim() ?? '';
   final customerPhone = order['customer_phone']?.toString().trim() ?? '';
   final deliveryAddress = order['delivery_address']?.toString().trim();
-  final branchName = order['branch_name']?.toString().trim() ?? '';
+  final isArabicLocale = context.l10n.isArabic;
+  final matchingBranches = restaurantBranches.where(
+    (branch) => branch.id == order['branch_id']?.toString(),
+  );
+  final branchName = matchingBranches.isNotEmpty
+      ? matchingBranches.first.localizedName(isArabicLocale)
+      : order['branch_name']?.toString().trim() ?? '';
+  final fulfillment = order['fulfillment_type']?.toString().trim() ?? '';
+  final paymentMethod = order['payment_method']?.toString().trim() ?? '';
   final isArabic = context.l10n.isArabic;
 
   await showDialog<void>(
@@ -410,9 +420,18 @@ Future<void> showDemoOrderSuccessDialog(
               if (branchName.isNotEmpty)
                 _ConfirmationValue(
                   label: context.l10n.text('Restaurant branch'),
-                  value: branchName,
-                  direction: TextDirection.ltr,
+                  value: context.l10n.text(branchName),
                   singleLine: true,
+                ),
+              if (fulfillment.isNotEmpty)
+                _ConfirmationValue(
+                  label: context.l10n.text('Order type'),
+                  value: context.l10n.text(fulfillment),
+                ),
+              if (paymentMethod.isNotEmpty)
+                _ConfirmationValue(
+                  label: context.l10n.text('Payment Method'),
+                  value: context.l10n.text(paymentMethod),
                 ),
               _ConfirmationValue(
                 label: context.l10n.text('Full name'),
@@ -424,13 +443,36 @@ Future<void> showDemoOrderSuccessDialog(
                 direction: TextDirection.ltr,
                 singleLine: true,
               ),
-              _ConfirmationValue(
-                label: context.l10n.text('Delivery address'),
-                value: deliveryAddress?.isNotEmpty == true
-                    ? deliveryAddress!
-                    : context.l10n.text('No delivery address for pickup.'),
-              ),
+              if (deliveryAddress?.isNotEmpty == true)
+                _ConfirmationValue(
+                  label: context.l10n.text('Delivery address'),
+                  value: deliveryAddress!,
+                ),
               const Divider(height: 20),
+              for (final item in items)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${item['quantity'] ?? 1} × ${context.l10n.text(item['item_name_snapshot']?.toString() ?? '')}',
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        SaudiFormatters.formatSar(
+                          (item['line_total_sar'] as num?)?.toDouble() ?? 0,
+                          arabic: isArabic,
+                          arabicNumerals: isArabic,
+                        ),
+                        textDirection: TextDirection.ltr,
+                      ),
+                    ],
+                  ),
+                ),
+              if (items.isNotEmpty) const SizedBox(height: 6),
               _ConfirmationValue(
                 label: context.l10n.text('Total'),
                 value: SaudiFormatters.formatSar(
@@ -682,24 +724,26 @@ class _PaymentBottomBar extends StatelessWidget {
                           ),
                         ),
                         Flexible(
-                          child: Directionality(
-                            textDirection: TextDirection.ltr,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: Text(
-                                SaudiFormatters.formatSar(
-                                  total,
-                                  arabic: context.l10n.isArabic,
-                                  arabicNumerals: context.l10n.isArabic,
+                          child: Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: Directionality(
+                              textDirection: TextDirection.ltr,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  SaudiFormatters.formatSar(
+                                    total,
+                                    arabic: context.l10n.isArabic,
+                                    arabicNumerals: context.l10n.isArabic,
+                                  ),
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: Theme.of(context).textTheme.titleLarge
+                                      ?.copyWith(
+                                        color: AppColors.secondary,
+                                        fontWeight: FontWeight.w800,
+                                      ),
                                 ),
-                                maxLines: 1,
-                                softWrap: false,
-                                style: Theme.of(context).textTheme.titleLarge
-                                    ?.copyWith(
-                                      color: AppColors.secondary,
-                                      fontWeight: FontWeight.w800,
-                                    ),
                               ),
                             ),
                           ),

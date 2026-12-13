@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+
+import '../l10n/app_localizations.dart';
 import '../models/food_item_model.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../utils/saudi_formatters.dart';
 import 'food_item_image.dart';
 import 'food_item_options_sheet.dart';
+import 'section_header.dart';
 
-/// Highlights the dishes featured on Sparita's live website.
+/// Horizontal carousel of the dishes the restaurant marks as featured.
 class ChefPicksSection extends StatelessWidget {
   final List<FoodItemModel> featuredItems;
   final VoidCallback? onViewAll;
@@ -26,55 +30,24 @@ class ChefPicksSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    const Text('🔥', style: TextStyle(fontSize: 24)),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        "Chef's Picks",
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primary,
-                            ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (onViewAll != null)
-                GestureDetector(
-                  onTap: onViewAll,
-                  child: Text(
-                    'See all',
-                    style: TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-            ],
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
+          child: SectionHeader(
+            title: context.l10n.text("Chef's Picks"),
+            icon: Icons.local_fire_department_rounded,
+            actionLabel: context.l10n.text('See all'),
+            onAction: onViewAll,
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         SizedBox(
-          height: 276,
+          height: 248,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
             itemCount: featuredItems.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
-            itemBuilder: (context, index) => _FlashDealCard(
-              item: featuredItems[index],
-            ),
+            separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.md),
+            itemBuilder: (context, index) =>
+                _ChefPickCard(item: featuredItems[index]),
           ),
         ),
       ],
@@ -82,148 +55,124 @@ class ChefPicksSection extends StatelessWidget {
   }
 }
 
-/// Individual flash deal card with urgent, premium visual design.
-class _FlashDealCard extends StatelessWidget {
+class _ChefPickCard extends StatelessWidget {
   final FoodItemModel item;
 
-  const _FlashDealCard({required this.item});
+  const _ChefPickCard({required this.item});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 160,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 30,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
+    final bool isArabic = context.l10n.isArabic;
+    final String name = context.l10n.text(item.localizedName(isArabic));
+    final String description = context.l10n.text(
+      item.localizedDescription(isArabic),
+    );
+
+    return SizedBox(
+      width: 172,
       child: Card(
-        color: AppColors.cardSurface,
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(
-            color: AppColors.subtle.withValues(alpha: 0.22),
-          ),
-        ),
-        shadowColor: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
           onTap: () => showFoodItemOptionsSheet(context, item),
-          child: Stack(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: FoodItemImage(
-                        assetPath: item.imageAsset,
-                        networkUrl: item.imageUrl,
-                        width: double.infinity,
-                        height: 100,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Flexible(
-                      child: Text(
-                        item.name,
-                        style:
-                            Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary,
-                                ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Flexible(
-                      child: Text(
-                        item.description,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w500,
-                              color: Colors.grey[600],
-                              height: 1.4,
-                            ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            SaudiFormatters.formatSar(
-                              item.price,
-                              arabic: false,
-                            ),
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(
-                                  color: AppColors.secondary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        Material(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(20),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(20),
-                            onTap: () =>
-                                showFoodItemOptionsSheet(context, item),
-                            child: const Padding(
-                              padding: EdgeInsets.all(6),
-                              child: Icon(
-                                Icons.add_rounded,
-                                color: Colors.white,
-                                size: 18,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+              FoodItemImage(
+                assetPath: item.imageAsset,
+                networkUrl: item.imageUrl,
+                width: double.infinity,
+                height: 116,
               ),
-              Positioned(
-                top: 8,
-                right: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    "CHEF'S PICK",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
-                    ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        description,
+                        style: Theme.of(context).textTheme.bodySmall,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const Spacer(),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              SaudiFormatters.formatSar(
+                                item.price,
+                                arabic: isArabic,
+                              ),
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(
+                                    color: AppColors.secondary,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          AddToCartButton(
+                            size: 34,
+                            tooltip: context.l10n.text('Add to cart'),
+                            onPressed: () =>
+                                showFoodItemOptionsSheet(context, item),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Round "+" button used on every dish card.
+class AddToCartButton extends StatelessWidget {
+  const AddToCartButton({
+    super.key,
+    required this.onPressed,
+    required this.tooltip,
+    this.size = 40,
+  });
+
+  final VoidCallback onPressed;
+  final String tooltip;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: AppColors.primary,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Icon(
+              Icons.add_rounded,
+              color: Colors.white,
+              size: size * 0.55,
+            ),
           ),
         ),
       ),

@@ -2,15 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/restaurant_branch.dart';
-import '../data/admin_repository.dart';
 import '../data/supabase_config.dart';
 import '../providers/cart_provider.dart';
 import '../providers/branch_provider.dart';
 import '../providers/loyalty_provider.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../utils/external_links.dart';
+import '../utils/form_validators.dart';
 import '../utils/saudi_formatters.dart';
+import '../widgets/section_header.dart';
 import 'payment_screen.dart';
 
 class CheckoutScreen extends StatefulWidget {
@@ -40,6 +42,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   String _deliveryMethod = 'Delivery';
   String _selectedBranchId = restaurantBranches.first.id;
   String _paymentMethod = 'Cash';
+  bool _submitted = false;
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -52,13 +56,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _licensePlateController.dispose();
     _promoCodeController.dispose();
     super.dispose();
-  }
-
-  String? _required(BuildContext context, String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return context.l10n.text('Required');
-    }
-    return null;
   }
 
   void _applyPromoCode() {
@@ -87,8 +84,30 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _placeOrder() async {
-    final formIsValid = _formKey.currentState?.validate() ?? false;
-    if (!formIsValid) return;
+    if (_isSubmitting) return;
+    setState(() => _submitted = true);
+    final FormState? form = _formKey.currentState;
+    final Set<FormFieldState<Object?>> invalidFields =
+        form?.validateGranularly() ?? const {};
+    if (invalidFields.isNotEmpty) {
+      HapticFeedback.heavyImpact();
+      final BuildContext firstInvalid = invalidFields.first.context;
+      Scrollable.ensureVisible(
+        firstInvalid,
+        duration: const Duration(milliseconds: 300),
+        alignment: 0.2,
+      );
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              context.l10n.text('Please check the highlighted fields.'),
+            ),
+          ),
+        );
+      return;
+    }
 
     final CartProvider cart = context.read<CartProvider>();
     final LoyaltyProvider loyalty = context.read<LoyaltyProvider>();
@@ -142,7 +161,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       'status': 'pending',
       'fulfillment_type': _deliveryMethod,
       'customer_name': _customerNameController.text.trim(),
-      'customer_phone': _customerPhoneController.text.trim(),
+      'customer_phone': FormValidators.normalizePhone(
+        _customerPhoneController.text,
+      ),
       'delivery_address': deliveryAddress == null
           ? null
           : '$deliveryAddress, $deliveryArea',
@@ -194,185 +215,47 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
-    if (isLocalDemo) {
-      await AdminRepository.demo().saveDemoOrder(
+    // This deliberately remains a local-only demo. It does not log customer
+    // details, contact a restaurant, or process a payment.
+    setState(() => _isSubmitting = true);
+    try {
+      if (isLocalDemo) {
+        await completeLocalDemoOrder(
+          context,
+          order: demoOrder,
+          items: demoOrderItems,
+        );
+        return;
+      }
+      cart.clear();
+      loyalty.clearRedeemedReward();
+      await showDemoOrderSuccessDialog(
+        context,
         order: demoOrder,
         items: demoOrderItems,
       );
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.l10n.text(
+              'Unable to save the demo order. Please try again.',
+            ),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
-    if (!mounted) return;
-
-    // This deliberately remains a local-only demo. It does not log customer
-    // details, contact a restaurant, or process a payment.
-    cart.clear();
-    loyalty.clearRedeemedReward();
-
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        icon: const Icon(
-          Icons.check_circle_rounded,
-          color: AppColors.success,
-          size: 52,
-        ),
-        title: Text(dialogContext.l10n.text('Demo order saved')),
-        content: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.6,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (isLocalDemo) ...[
-                  Text(
-                    dialogContext.l10n.text(
-                      'This order is saved in this session and appears in Admin > Orders.',
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                Text(
-                  dialogContext.l10n.text(
-                    'Demo only: this order was not sent to the restaurant and no payment was taken.',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _ReviewValue(
-                  label: dialogContext.l10n.text('Demo reference'),
-                  value: reference,
-                  valueDirection: TextDirection.ltr,
-                  singleLine: true,
-                ),
-                _ReviewValue(
-                  label: dialogContext.l10n.text('Restaurant branch'),
-                  value: dialogContext.l10n.text(
-                    branch.localizedName(dialogContext.l10n.isArabic),
-                  ),
-                  valueDirection: TextDirection.ltr,
-                  singleLine: true,
-                ),
-                _ReviewValue(
-                  label: dialogContext.l10n.text('Order type'),
-                  value: dialogContext.l10n.text(_deliveryMethod),
-                ),
-                _ReviewValue(
-                  label: dialogContext.l10n.text('Full name'),
-                  value: _customerNameController.text.trim(),
-                ),
-                _ReviewValue(
-                  label: dialogContext.l10n.text('Contact phone'),
-                  value: _customerPhoneController.text.trim(),
-                  valueDirection: TextDirection.ltr,
-                  singleLine: true,
-                ),
-                if (_deliveryMethod == 'Delivery')
-                  _ReviewValue(
-                    label: dialogContext.l10n.text('Delivery address'),
-                    value:
-                        '${_deliveryAddressController.text.trim()}, ${_deliveryAreaController.text.trim()}',
-                  ),
-                if (_deliveryMethod == 'Delivery')
-                  _ReviewValue(
-                    label: dialogContext.l10n.text('Delivery fee'),
-                    value: dialogContext.l10n.text(
-                      'No delivery fee is calculated for this demo.',
-                    ),
-                  ),
-                _ReviewValue(
-                  label: dialogContext.l10n.text('Payment at handoff'),
-                  value: dialogContext.l10n.text(_paymentMethod),
-                ),
-                const Divider(height: 20),
-                ...orderedItems.map(
-                  (line) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '${line.quantity} × ${dialogContext.l10n.text(line.item.localizedName(dialogContext.l10n.isArabic))}',
-                                style: Theme.of(
-                                  dialogContext,
-                                ).textTheme.titleSmall,
-                              ),
-                            ),
-                            Directionality(
-                              textDirection: TextDirection.ltr,
-                              child: Text(
-                                SaudiFormatters.formatSar(
-                                  line.total,
-                                  arabic: dialogContext.l10n.isArabic,
-                                  arabicNumerals: dialogContext.l10n.isArabic,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (line.selectedOptions.isNotEmpty)
-                          Text(
-                            line.selectedOptions
-                                .map(
-                                  (option) => dialogContext.l10n.text(
-                                    line.item.optionLabel(
-                                      option,
-                                      dialogContext.l10n.isArabic,
-                                    ),
-                                  ),
-                                )
-                                .join(', '),
-                          ),
-                        if (line.specialInstructions.trim().isNotEmpty)
-                          Text(
-                            '${dialogContext.l10n.text('Special instructions')}: ${line.specialInstructions.trim()}',
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (orderNotes.isNotEmpty)
-                  _ReviewValue(
-                    label: dialogContext.l10n.text('Order note'),
-                    value: orderNotes,
-                  ),
-                const Divider(height: 20),
-                _ReviewValue(
-                  label: dialogContext.l10n.text('Total'),
-                  value: SaudiFormatters.formatSar(
-                    total,
-                    arabic: dialogContext.l10n.isArabic,
-                    arabicNumerals: dialogContext.l10n.isArabic,
-                  ),
-                  isEmphasized: true,
-                  valueDirection: TextDirection.ltr,
-                  singleLine: true,
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          Center(
-            child: FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(dialogContext.l10n.text('Back to Home')),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (!mounted) return;
-    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final bool arabic = l10n.isArabic;
     final CartProvider cart = context.watch<CartProvider>();
     final LoyaltyProvider loyalty = context.watch<LoyaltyProvider>();
     final branches = context.watch<BranchProvider>().branches;
@@ -386,461 +269,367 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final double promoDiscount = _promoDiscountFor(cart.total, rewardDiscount);
     final double discount = rewardDiscount + promoDiscount;
     final double finalTotal = cart.total - discount;
-    final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    final OutlineInputBorder inputBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: BorderSide(color: AppColors.subtle.withValues(alpha: 0.42)),
-    );
-    final InputDecorationTheme inputTheme = InputDecorationTheme(
-      filled: true,
-      fillColor: AppColors.cardSurface,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-      border: inputBorder,
-      enabledBorder: inputBorder,
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: colorScheme.error),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: colorScheme.error, width: 1.5),
-      ),
-    );
 
-    return Theme(
-      data: Theme.of(context).copyWith(inputDecorationTheme: inputTheme),
-      child: Scaffold(
-        appBar: AppBar(title: Text(context.l10n.text('Checkout'))),
-        body: Form(
-          key: _formKey,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: SingleChildScrollView(
-                padding: EdgeInsetsDirectional.fromSTEB(
-                  20,
-                  8,
-                  20,
-                  24 + MediaQuery.viewInsetsOf(context).bottom,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Card(
-                      color: AppColors.secondary.withValues(alpha: 0.08),
-                      child: ListTile(
-                        leading: const Icon(Icons.info_outline_rounded),
-                        title: Text(context.l10n.text('Demo checkout')),
-                        subtitle: Text(
-                          context.l10n.text(
-                            'Demo preview only. Orders are not sent and payments are not taken.',
-                          ),
-                        ),
+    if (cart.items.isEmpty && !_isSubmitting) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.text('Checkout'))),
+        body: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.xxl),
+            child: StatusMessage(
+              icon: Icons.shopping_bag_outlined,
+              title: l10n.text('Your cart is empty'),
+              message: l10n.text(
+                'Add something delicious from the menu and it will appear here.',
+              ),
+              actionLabel: l10n.text('Browse Menu'),
+              actionIcon: Icons.restaurant_menu_rounded,
+              onAction: () =>
+                  Navigator.of(context).popUntil((route) => route.isFirst),
+            ),
+          ),
+        ),
+      );
+    }
+
+    String? localized(String? key) => key == null ? null : l10n.text(key);
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.text('Checkout'))),
+      body: Form(
+        key: _formKey,
+        autovalidateMode: _submitted
+            ? AutovalidateMode.onUserInteraction
+            : AutovalidateMode.disabled,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppSpacing.maxContentWidth,
+            ),
+            child: SingleChildScrollView(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.page,
+                AppSpacing.sm,
+                AppSpacing.page,
+                AppSpacing.xxl + MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _DemoNotice(
+                    text: l10n.text(
+                      'Demo preview only. Orders are not sent and payments are not taken.',
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  _SectionTitle(
+                    title: l10n.text('Order summary'),
+                    trailing: TextButton(
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      child: Text(l10n.text('Edit')),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  _OrderItemsCard(items: cart.items),
+                  const SizedBox(height: AppSpacing.section),
+                  _SectionTitle(title: l10n.text('Delivery or Pickup')),
+                  const SizedBox(height: AppSpacing.md),
+                  _ChoiceCard(
+                    title: l10n.text('Delivery'),
+                    subtitle: l10n.text('Bring your order to your location'),
+                    icon: Icons.delivery_dining_rounded,
+                    selected: _deliveryMethod == 'Delivery',
+                    onTap: () => setState(() => _deliveryMethod = 'Delivery'),
+                  ),
+                  _ChoiceCard(
+                    title: l10n.text('Personal Pickup'),
+                    subtitle: l10n.text(
+                      'Collect your order from the restaurant',
+                    ),
+                    icon: Icons.storefront_rounded,
+                    selected: _deliveryMethod == 'Personal Pickup',
+                    onTap: () =>
+                        setState(() => _deliveryMethod = 'Personal Pickup'),
+                  ),
+                  _ChoiceCard(
+                    title: l10n.text('Car Pickup'),
+                    subtitle: l10n.text('We will bring it to your parked car'),
+                    icon: Icons.directions_car_rounded,
+                    selected: _deliveryMethod == 'Car Pickup',
+                    onTap: () => setState(() => _deliveryMethod = 'Car Pickup'),
+                  ),
+                  if (_deliveryMethod == 'Car Pickup') ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    _CarDetailsFields(
+                      carTypeController: _carTypeController,
+                      carColorController: _carColorController,
+                      licensePlateController: _licensePlateController,
+                      validator: (value) =>
+                          localized(FormValidators.required(value)),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.section),
+                  _SectionTitle(title: l10n.text('Contact details')),
+                  const SizedBox(height: AppSpacing.md),
+                  TextFormField(
+                    controller: _customerNameController,
+                    autofillHints: const [],
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
+                    validator: (value) => localized(FormValidators.name(value)),
+                    decoration: InputDecoration(
+                      labelText: l10n.text('Full name'),
+                      prefixIcon: const Icon(Icons.person_outline_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextFormField(
+                    controller: _customerPhoneController,
+                    autofillHints: const [],
+                    keyboardType: TextInputType.phone,
+                    textInputAction: TextInputAction.next,
+                    textDirection: TextDirection.ltr,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(
+                        RegExp(r'[0-9٠-٩+\s\-]'),
                       ),
-                    ),
-                    const SizedBox(height: 20),
-                    _LoyaltyVoucherCard(
-                      points: loyalty.points,
-                      hasRedeemedReward: loyalty.hasRedeemedReward,
-                      onRedeem: loyalty.redeemPoints,
-                    ),
-                    const SizedBox(height: 20),
-                    _SectionTitle(
-                      title: context.l10n.text('Delivery or Pickup'),
-                    ),
-                    const SizedBox(height: 10),
-                    _ChoiceCard(
-                      title: context.l10n.text('Delivery'),
-                      subtitle: context.l10n.text(
-                        'Bring your order to your location',
-                      ),
-                      icon: Icons.delivery_dining_rounded,
-                      selected: _deliveryMethod == 'Delivery',
-                      onTap: () => setState(() => _deliveryMethod = 'Delivery'),
-                    ),
-                    _ChoiceCard(
-                      title: context.l10n.text('Personal Pickup'),
-                      subtitle: context.l10n.text(
-                        'Collect your order from the restaurant',
-                      ),
-                      icon: Icons.storefront_rounded,
-                      selected: _deliveryMethod == 'Personal Pickup',
-                      onTap: () =>
-                          setState(() => _deliveryMethod = 'Personal Pickup'),
-                    ),
-                    _ChoiceCard(
-                      title: context.l10n.text('Car Pickup'),
-                      subtitle: context.l10n.text(
-                        'We will bring it to your parked car',
-                      ),
-                      icon: Icons.directions_car_rounded,
-                      selected: _deliveryMethod == 'Car Pickup',
-                      onTap: () =>
-                          setState(() => _deliveryMethod = 'Car Pickup'),
-                    ),
-                    if (_deliveryMethod == 'Car Pickup') ...[
-                      const SizedBox(height: 8),
-                      _CarDetailsFields(
-                        carTypeController: _carTypeController,
-                        carColorController: _carColorController,
-                        licensePlateController: _licensePlateController,
-                        validator: (value) => _required(context, value),
-                      ),
+                      LengthLimitingTextInputFormatter(16),
                     ],
-                    const SizedBox(height: 20),
-                    _SectionTitle(title: context.l10n.text('Contact details')),
-                    const SizedBox(height: 10),
+                    validator: (value) =>
+                        localized(FormValidators.saudiMobile(value)),
+                    decoration: InputDecoration(
+                      labelText: l10n.text('Contact phone'),
+                      hintText: '05XXXXXXXX',
+                      hintTextDirection: TextDirection.ltr,
+                      prefixIcon: const Icon(Icons.phone_outlined),
+                    ),
+                  ),
+                  if (_deliveryMethod == 'Delivery') ...[
+                    const SizedBox(height: AppSpacing.section),
+                    _SectionTitle(title: l10n.text('Delivery address')),
+                    const SizedBox(height: AppSpacing.md),
                     TextFormField(
-                      controller: _customerNameController,
+                      controller: _deliveryAddressController,
+                      autofillHints: const [],
+                      textCapitalization: TextCapitalization.sentences,
+                      textInputAction: TextInputAction.next,
+                      validator: (value) =>
+                          localized(FormValidators.required(value)),
+                      decoration: InputDecoration(
+                        labelText: l10n.text('Street and building'),
+                        prefixIcon: const Icon(Icons.home_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TextFormField(
+                      controller: _deliveryAreaController,
                       autofillHints: const [],
                       textCapitalization: TextCapitalization.words,
-                      validator: (value) => _required(context, value),
+                      validator: (value) =>
+                          localized(FormValidators.required(value)),
                       decoration: InputDecoration(
-                        labelText: context.l10n.text('Full name'),
-                        prefixIcon: const Icon(Icons.person_outline_rounded),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _customerPhoneController,
-                      autofillHints: const [],
-                      keyboardType: TextInputType.phone,
-                      textDirection: TextDirection.ltr,
-                      validator: (value) => _required(context, value),
-                      decoration: InputDecoration(
-                        labelText: context.l10n.text('Contact phone'),
-                        prefixIcon: const Icon(Icons.phone_outlined),
-                      ),
-                    ),
-                    if (_deliveryMethod == 'Delivery') ...[
-                      const SizedBox(height: 20),
-                      _SectionTitle(
-                        title: context.l10n.text('Delivery address'),
-                      ),
-                      const SizedBox(height: 10),
-                      TextFormField(
-                        controller: _deliveryAddressController,
-                        autofillHints: const [],
-                        textCapitalization: TextCapitalization.sentences,
-                        validator: (value) => _required(context, value),
-                        decoration: InputDecoration(
-                          labelText: context.l10n.text('Street and building'),
-                          prefixIcon: const Icon(Icons.home_outlined),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _deliveryAreaController,
-                        autofillHints: const [],
-                        textCapitalization: TextCapitalization.words,
-                        validator: (value) => _required(context, value),
-                        decoration: InputDecoration(
-                          labelText: context.l10n.text('District / area'),
-                          prefixIcon: const Icon(Icons.location_on_outlined),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 20),
-                    _SectionTitle(
-                      title: context.l10n.text('Restaurant branch'),
-                    ),
-                    const SizedBox(height: 10),
-                    if (selectedBranch == null)
-                      Text(
-                        context.l10n.isArabic
-                            ? 'لا توجد فروع نشطة.'
-                            : 'There are no active branches.',
-                      )
-                    else ...[
-                      DropdownButtonFormField<String>(
-                        isExpanded: true,
-                        initialValue: selectedBranch.id,
-                        decoration: InputDecoration(
-                          labelText: context.l10n.text('Choose a branch'),
-                          prefixIcon: const Icon(Icons.storefront_outlined),
-                        ),
-                        items: branches
-                            .map(
-                              (branch) => DropdownMenuItem<String>(
-                                value: branch.id,
-                                child: Text(
-                                  context.l10n.text(
-                                    branch.localizedName(context.l10n.isArabic),
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (id) {
-                          if (id != null) {
-                            setState(() => _selectedBranchId = id);
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      _BranchContactPreview(branch: selectedBranch),
-                    ],
-                    const SizedBox(height: 24),
-                    _SectionTitle(
-                      title: context.l10n.text('Payment at handoff'),
-                    ),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _PaymentChip(
-                          label: context.l10n.text('Cash'),
-                          icon: Icons.payments_rounded,
-                          selected: _paymentMethod == 'Cash',
-                          onSelected: () =>
-                              setState(() => _paymentMethod = 'Cash'),
-                        ),
-                        _PaymentChip(
-                          label: context.l10n.text('Card at handoff'),
-                          icon: Icons.credit_card_rounded,
-                          selected: _paymentMethod == 'Card at handoff',
-                          onSelected: () => setState(
-                            () => _paymentMethod = 'Card at handoff',
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (SupabaseConfig.client == null) ...[
-                      const SizedBox(height: 18),
-                      _SectionTitle(
-                        title: context.l10n.text('Online payment demo'),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _PaymentChip(
-                            label: context.l10n.text('Mada card'),
-                            icon: Icons.credit_card_rounded,
-                            selected: _paymentMethod == 'Mada',
-                            onSelected: () =>
-                                setState(() => _paymentMethod = 'Mada'),
-                          ),
-                          _PaymentChip(
-                            label: context.l10n.text('Cards'),
-                            icon: Icons.credit_card_rounded,
-                            selected: _paymentMethod == 'Visa / Mastercard',
-                            onSelected: () => setState(
-                              () => _paymentMethod = 'Visa / Mastercard',
-                            ),
-                          ),
-                          _PaymentChip(
-                            label: 'Apple Pay',
-                            icon: Icons.phone_iphone_rounded,
-                            selected: _paymentMethod == 'Apple Pay',
-                            onSelected: () =>
-                                setState(() => _paymentMethod = 'Apple Pay'),
-                          ),
-                          _PaymentChip(
-                            label: 'Google Pay',
-                            icon: Icons.account_balance_wallet_outlined,
-                            selected: _paymentMethod == 'Google Pay',
-                            onSelected: () =>
-                                setState(() => _paymentMethod = 'Google Pay'),
-                          ),
-                        ],
-                      ),
-                    ],
-                    const SizedBox(height: 8),
-                    Text(
-                      context.l10n.text(
-                        'Card at handoff collects no card details. Online payment options are demos only; no real payment is processed. Do not enter real card details.',
-                      ),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(Icons.local_offer_outlined),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    context.l10n.text('Promo Code / Coupon'),
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: _promoCodeController,
-                                    textCapitalization:
-                                        TextCapitalization.characters,
-                                    onChanged: (value) {
-                                      if (_appliedPromoCode != null &&
-                                          value.trim().toUpperCase() !=
-                                              _appliedPromoCode) {
-                                        setState(() {
-                                          _appliedPromoCode = null;
-                                          _promoStatusMessage = null;
-                                        });
-                                      }
-                                    },
-                                    decoration: InputDecoration(
-                                      hintText: context.l10n.text('Enter code'),
-                                      prefixIcon: const Icon(
-                                        Icons.confirmation_number_outlined,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                FilledButton(
-                                  onPressed: _applyPromoCode,
-                                  child: Text(context.l10n.text('Apply')),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            if (_promoStatusMessage != null)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 6),
-                                child: Text(
-                                  _promoStatusMessage!,
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
-                                        color: _appliedPromoCode != null
-                                            ? AppColors.success
-                                            : Theme.of(
-                                                context,
-                                              ).colorScheme.error,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                ),
-                              ),
-                            Text(
-                              context.l10n.text(
-                                'Use DEMO10 for SAR 10 off (demo only).',
-                              ),
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    _SummaryLine(
-                      label: context.l10n.text('Subtotal'),
-                      amount: cart.total,
-                    ),
-                    if (rewardDiscount > 0)
-                      _SummaryLine(
-                        label: context.l10n.text(
-                          loyalty.redeemedReward ?? 'Loyalty discount',
-                        ),
-                        amount: -rewardDiscount,
-                        valueColor: AppColors.success,
-                      ),
-                    if (promoDiscount > 0)
-                      _SummaryLine(
-                        label: context.l10n.text('Promo code (DEMO10)'),
-                        amount: -promoDiscount,
-                        valueColor: AppColors.success,
-                      ),
-                    const Divider(height: 28),
-                    if (_deliveryMethod == 'Delivery') ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        context.l10n.text(
-                          'Delivery fee is not configured; the total excludes it.',
-                        ),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    _SectionTitle(title: context.l10n.text('Order summary')),
-                    const SizedBox(height: 8),
-                    ...cart.items.map(
-                      (line) => Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${line.quantity} × ${context.l10n.text(line.item.localizedName(context.l10n.isArabic))}',
-                                  ),
-                                  if (line.selectedOptions.isNotEmpty)
-                                    Text(
-                                      line.selectedOptions
-                                          .map(
-                                            (option) => context.l10n.text(
-                                              line.item.optionLabel(
-                                                option,
-                                                context.l10n.isArabic,
-                                              ),
-                                            ),
-                                          )
-                                          .join(', '),
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.bodySmall,
-                                    ),
-                                  if (line.specialInstructions
-                                      .trim()
-                                      .isNotEmpty)
-                                    Text(
-                                      '${context.l10n.text('Special instructions')}: ${line.specialInstructions.trim()}',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.bodySmall,
-                                    ),
-                                ],
-                              ),
-                            ),
-                            Directionality(
-                              textDirection: TextDirection.ltr,
-                              child: Text(
-                                SaudiFormatters.formatSar(
-                                  line.total,
-                                  arabic: context.l10n.isArabic,
-                                  arabicNumerals: context.l10n.isArabic,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                        labelText: l10n.text('District / area'),
+                        prefixIcon: const Icon(Icons.location_on_outlined),
                       ),
                     ),
                   ],
-                ),
+                  const SizedBox(height: AppSpacing.section),
+                  _SectionTitle(title: l10n.text('Restaurant branch')),
+                  const SizedBox(height: AppSpacing.md),
+                  if (selectedBranch == null)
+                    Text(
+                      arabic
+                          ? 'لا توجد فروع نشطة.'
+                          : 'There are no active branches.',
+                    )
+                  else ...[
+                    DropdownButtonFormField<String>(
+                      isExpanded: true,
+                      initialValue: selectedBranch.id,
+                      decoration: InputDecoration(
+                        labelText: l10n.text('Choose a branch'),
+                        prefixIcon: const Icon(Icons.storefront_outlined),
+                      ),
+                      items: branches
+                          .map(
+                            (branch) => DropdownMenuItem<String>(
+                              value: branch.id,
+                              child: Text(
+                                l10n.text(branch.localizedName(arabic)),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (id) {
+                        if (id != null) {
+                          setState(() => _selectedBranchId = id);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    _BranchContactPreview(branch: selectedBranch),
+                  ],
+                  const SizedBox(height: AppSpacing.section),
+                  _SectionTitle(title: l10n.text('Payment Method')),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    l10n.text('Pay when you receive your order'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: [
+                      _PaymentChip(
+                        label: l10n.text('Cash'),
+                        icon: Icons.payments_rounded,
+                        selected: _paymentMethod == 'Cash',
+                        onSelected: () =>
+                            setState(() => _paymentMethod = 'Cash'),
+                      ),
+                      _PaymentChip(
+                        label: l10n.text('Card at handoff'),
+                        icon: Icons.credit_card_rounded,
+                        selected: _paymentMethod == 'Card at handoff',
+                        onSelected: () =>
+                            setState(() => _paymentMethod = 'Card at handoff'),
+                      ),
+                    ],
+                  ),
+                  if (SupabaseConfig.client == null) ...[
+                    const SizedBox(height: AppSpacing.lg),
+                    Text(
+                      l10n.text('Online payment demo'),
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.sm,
+                      children: [
+                        _PaymentChip(
+                          label: l10n.text('Mada card'),
+                          icon: Icons.credit_card_rounded,
+                          selected: _paymentMethod == 'Mada',
+                          onSelected: () =>
+                              setState(() => _paymentMethod = 'Mada'),
+                        ),
+                        _PaymentChip(
+                          label: l10n.text('Cards'),
+                          icon: Icons.credit_card_rounded,
+                          selected: _paymentMethod == 'Visa / Mastercard',
+                          onSelected: () => setState(
+                            () => _paymentMethod = 'Visa / Mastercard',
+                          ),
+                        ),
+                        _PaymentChip(
+                          label: 'Apple Pay',
+                          icon: Icons.phone_iphone_rounded,
+                          selected: _paymentMethod == 'Apple Pay',
+                          onSelected: () =>
+                              setState(() => _paymentMethod = 'Apple Pay'),
+                        ),
+                        _PaymentChip(
+                          label: 'Google Pay',
+                          icon: Icons.account_balance_wallet_outlined,
+                          selected: _paymentMethod == 'Google Pay',
+                          onSelected: () =>
+                              setState(() => _paymentMethod = 'Google Pay'),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    l10n.text(
+                      'Card at handoff collects no card details. Online payment options are demos only; no real payment is processed. Do not enter real card details.',
+                    ),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: AppSpacing.section),
+                  _SectionTitle(title: l10n.text('Rewards and promo code')),
+                  const SizedBox(height: AppSpacing.md),
+                  _LoyaltyVoucherCard(
+                    points: loyalty.points,
+                    hasRedeemedReward: loyalty.hasRedeemedReward,
+                    onRedeem: loyalty.redeemPoints,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _PromoCodeField(
+                    controller: _promoCodeController,
+                    appliedCode: _appliedPromoCode,
+                    statusMessage: _promoStatusMessage,
+                    onApply: _applyPromoCode,
+                    onChanged: (value) {
+                      if (_appliedPromoCode != null &&
+                          value.trim().toUpperCase() != _appliedPromoCode) {
+                        setState(() {
+                          _appliedPromoCode = null;
+                          _promoStatusMessage = null;
+                        });
+                      }
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.section),
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceMuted,
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _SummaryLine(
+                          label: l10n.text('Subtotal'),
+                          amount: cart.total,
+                        ),
+                        if (rewardDiscount > 0)
+                          _SummaryLine(
+                            label: l10n.text(
+                              loyalty.redeemedReward ?? 'Loyalty discount',
+                            ),
+                            amount: -rewardDiscount,
+                            valueColor: AppColors.success,
+                          ),
+                        if (promoDiscount > 0)
+                          _SummaryLine(
+                            label: l10n.text('Promo code (DEMO10)'),
+                            amount: -promoDiscount,
+                            valueColor: AppColors.success,
+                          ),
+                        const Divider(height: AppSpacing.xxl),
+                        _SummaryLine(
+                          label: l10n.text('Total'),
+                          amount: finalTotal,
+                          emphasized: true,
+                        ),
+                        if (_deliveryMethod == 'Delivery') ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            l10n.text(
+                              'Delivery fee is not configured; the total excludes it.',
+                            ),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
-        bottomNavigationBar: _CheckoutBottomBar(
-          total: finalTotal,
-          enabled: cart.items.isNotEmpty,
-          paymentMethod: _paymentMethod,
-          onPressed: _placeOrder,
-        ),
+      ),
+      bottomNavigationBar: _CheckoutBottomBar(
+        total: finalTotal,
+        enabled: cart.items.isNotEmpty && !_isSubmitting,
+        paymentMethod: _paymentMethod,
+        onPressed: _placeOrder,
       ),
     );
   }
@@ -910,24 +699,26 @@ class _CheckoutBottomBar extends StatelessWidget {
                           ),
                         ),
                         Flexible(
-                          child: Directionality(
-                            textDirection: TextDirection.ltr,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: Text(
-                                SaudiFormatters.formatSar(
-                                  total,
-                                  arabic: context.l10n.isArabic,
-                                  arabicNumerals: context.l10n.isArabic,
+                          child: Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: Directionality(
+                              textDirection: TextDirection.ltr,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  SaudiFormatters.formatSar(
+                                    total,
+                                    arabic: context.l10n.isArabic,
+                                    arabicNumerals: context.l10n.isArabic,
+                                  ),
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: Theme.of(context).textTheme.titleLarge
+                                      ?.copyWith(
+                                        color: AppColors.secondary,
+                                        fontWeight: FontWeight.w800,
+                                      ),
                                 ),
-                                maxLines: 1,
-                                softWrap: false,
-                                style: Theme.of(context).textTheme.titleLarge
-                                    ?.copyWith(
-                                      color: AppColors.secondary,
-                                      fontWeight: FontWeight.w800,
-                                    ),
                               ),
                             ),
                           ),
@@ -1076,18 +867,21 @@ class _LoyaltyVoucherCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Flexible(
-                  child: Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: Text(
-                        '$points ${context.l10n.text('points')}',
-                        maxLines: 1,
-                        softWrap: false,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '$points ${context.l10n.text('points')}',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                              ),
                         ),
                       ),
                     ),
@@ -1158,83 +952,22 @@ class _LoyaltyVoucherCard extends StatelessWidget {
 
 class _SectionTitle extends StatelessWidget {
   final String title;
+  final Widget? trailing;
 
-  const _SectionTitle({required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(title, style: Theme.of(context).textTheme.titleLarge);
-  }
-}
-
-class _ReviewValue extends StatelessWidget {
-  final String label;
-  final String value;
-  final bool isEmphasized;
-  final TextDirection? valueDirection;
-  final bool singleLine;
-
-  const _ReviewValue({
-    required this.label,
-    required this.value,
-    this.isEmphasized = false,
-    this.valueDirection,
-    this.singleLine = false,
-  });
+  const _SectionTitle({required this.title, this.trailing});
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: isEmphasized
-          ? Row(
-              children: [
-                Expanded(child: Text(label)),
-                const SizedBox(width: 12),
-                Flexible(
-                  child: Directionality(
-                    textDirection: valueDirection ?? Directionality.of(context),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: Text(
-                        value,
-                        textAlign: TextAlign.end,
-                        maxLines: singleLine ? 1 : null,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.secondary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                SizedBox(
-                  width: double.infinity,
-                  child: Directionality(
-                    textDirection: valueDirection ?? Directionality.of(context),
-                    child: Text(
-                      value,
-                      maxLines: singleLine ? 1 : null,
-                      overflow: singleLine
-                          ? TextOverflow.ellipsis
-                          : TextOverflow.clip,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+    final Widget text = Text(
+      title,
+      style: Theme.of(context).textTheme.titleLarge,
+    );
+    if (trailing == null) return text;
+    return Row(
+      children: [
+        Expanded(child: text),
+        trailing!,
+      ],
     );
   }
 }
@@ -1404,7 +1137,7 @@ class _CarDetailsFields extends StatelessWidget {
           validator: validator,
           decoration: InputDecoration(
             labelText: context.l10n.text('Car Type'),
-            prefixIcon: Icon(Icons.directions_car_filled_rounded),
+            prefixIcon: const Icon(Icons.directions_car_filled_rounded),
           ),
         ),
         const SizedBox(height: 12),
@@ -1413,7 +1146,7 @@ class _CarDetailsFields extends StatelessWidget {
           validator: validator,
           decoration: InputDecoration(
             labelText: context.l10n.text('Car Color'),
-            prefixIcon: Icon(Icons.palette_outlined),
+            prefixIcon: const Icon(Icons.palette_outlined),
           ),
         ),
         const SizedBox(height: 12),
@@ -1422,7 +1155,7 @@ class _CarDetailsFields extends StatelessWidget {
           validator: validator,
           decoration: InputDecoration(
             labelText: context.l10n.text('License Plate'),
-            prefixIcon: Icon(Icons.pin_outlined),
+            prefixIcon: const Icon(Icons.pin_outlined),
           ),
         ),
       ],
@@ -1520,29 +1253,241 @@ class _SummaryLine extends StatelessWidget {
   final String label;
   final double amount;
   final Color? valueColor;
+  final bool emphasized;
 
   const _SummaryLine({
     required this.label,
     required this.amount,
     this.valueColor,
+    this.emphasized = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label, style: Theme.of(context).textTheme.bodyLarge),
-        Text(
-          SaudiFormatters.formatSarSigned(
-            amount,
-            arabic: context.l10n.isArabic,
-            arabicNumerals: context.l10n.isArabic,
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final TextStyle? labelStyle = emphasized
+        ? textTheme.titleMedium
+        : textTheme.bodyMedium;
+    final TextStyle? valueStyle = emphasized
+        ? textTheme.titleMedium?.copyWith(color: AppColors.secondary)
+        : textTheme.bodyMedium?.copyWith(color: valueColor);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(flex: 3, child: Text(label, style: labelStyle)),
+          const SizedBox(width: AppSpacing.md),
+          Flexible(
+            flex: 2,
+            child: Text(
+              SaudiFormatters.formatSarSigned(
+                amount,
+                arabic: context.l10n.isArabic,
+                arabicNumerals: context.l10n.isArabic,
+              ),
+              textAlign: TextAlign.end,
+              style: valueStyle,
+            ),
           ),
-          style: Theme.of(
-            context,
-          ).textTheme.bodyLarge?.copyWith(color: valueColor),
+        ],
+      ),
+    );
+  }
+}
+
+class _DemoNotice extends StatelessWidget {
+  const _DemoNotice({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.md,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.warning.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.info_outline_rounded,
+            size: 20,
+            color: AppColors.warning,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(text, style: Theme.of(context).textTheme.bodySmall),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OrderItemsCard extends StatelessWidget {
+  const _OrderItemsCard({required this.items});
+
+  final List<CartItem> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final bool arabic = l10n.isArabic;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
         ),
+        child: Column(
+          children: [
+            for (int index = 0; index < items.length; index++) ...[
+              if (index > 0) const Divider(height: AppSpacing.lg),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceMuted,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '${items[index].quantity}×',
+                      style: textTheme.labelLarge,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    flex: 3,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.text(items[index].item.localizedName(arabic)),
+                          style: textTheme.titleSmall,
+                        ),
+                        if (items[index].selectedOptions.isNotEmpty)
+                          Text(
+                            items[index].selectedOptions
+                                .map(
+                                  (option) => l10n.text(
+                                    items[index].item.optionLabel(
+                                      option,
+                                      arabic,
+                                    ),
+                                  ),
+                                )
+                                .join(arabic ? '، ' : ', '),
+                            style: textTheme.bodySmall,
+                          ),
+                        if (items[index].specialInstructions.trim().isNotEmpty)
+                          Text(
+                            '${l10n.text('Special instructions')}: ${items[index].specialInstructions.trim()}',
+                            style: textTheme.bodySmall,
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Flexible(
+                    flex: 2,
+                    child: Text(
+                      SaudiFormatters.formatSar(
+                        items[index].total,
+                        arabic: arabic,
+                        arabicNumerals: arabic,
+                      ),
+                      textAlign: TextAlign.end,
+                      style: textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PromoCodeField extends StatelessWidget {
+  const _PromoCodeField({
+    required this.controller,
+    required this.appliedCode,
+    required this.statusMessage,
+    required this.onApply,
+    required this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final String? appliedCode;
+  final String? statusMessage;
+  final VoidCallback onApply;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: controller,
+                textCapitalization: TextCapitalization.characters,
+                onChanged: onChanged,
+                onSubmitted: (_) => onApply(),
+                decoration: InputDecoration(
+                  labelText: l10n.text('Promo Code / Coupon'),
+                  hintText: l10n.text('Enter code'),
+                  prefixIcon: const Icon(Icons.local_offer_outlined),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            SizedBox(
+              height: 56,
+              child: OutlinedButton(
+                onPressed: onApply,
+                child: Text(l10n.text('Apply')),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        if (statusMessage != null)
+          Text(
+            statusMessage!,
+            style: textTheme.bodySmall?.copyWith(
+              color: appliedCode != null
+                  ? AppColors.success
+                  : Theme.of(context).colorScheme.error,
+              fontWeight: FontWeight.w600,
+            ),
+          )
+        else
+          Text(
+            l10n.text('Use DEMO10 for SAR 10 off (demo only).'),
+            style: textTheme.bodySmall,
+          ),
       ],
     );
   }

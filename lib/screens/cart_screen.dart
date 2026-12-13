@@ -1,13 +1,14 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/app_localizations.dart';
 import '../providers/cart_provider.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../utils/saudi_formatters.dart';
 import '../widgets/food_item_image.dart';
+import '../widgets/section_header.dart';
 
 class CartScreen extends StatefulWidget {
   const CartScreen({super.key});
@@ -17,7 +18,8 @@ class CartScreen extends StatefulWidget {
 }
 
 class _CartScreenState extends State<CartScreen> {
-  final TextEditingController _orderNotesController = TextEditingController();
+  late final TextEditingController _orderNotesController =
+      TextEditingController(text: context.read<CartProvider>().orderNotes);
   final Map<String, TextEditingController> _itemNoteControllers = {};
 
   @override
@@ -39,121 +41,116 @@ class _CartScreenState extends State<CartScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: Scaffold(
-        appBar: AppBar(title: const Text('Your Cart')),
-        body: Consumer<CartProvider>(
-          builder: (context, cart, child) => cart.items.isEmpty
-              ? const _EmptyCart()
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+    final l10n = context.l10n;
+    final cart = context.watch<CartProvider>();
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.text('Your Cart'))),
+      body: cart.items.isEmpty
+          ? Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.xxl),
+                child: StatusMessage(
+                  icon: Icons.shopping_bag_outlined,
+                  title: l10n.text('Your cart is empty'),
+                  message: l10n.text(
+                    'Add something delicious from the menu and it will appear here.',
+                  ),
+                  actionLabel: l10n.text('Browse Menu'),
+                  actionIcon: Icons.restaurant_menu_rounded,
+                  onAction: () => Navigator.of(context).maybePop(),
+                ),
+              ),
+            )
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppSpacing.maxContentWidth,
+                ),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.page,
+                    AppSpacing.sm,
+                    AppSpacing.page,
+                    AppSpacing.xxl,
+                  ),
                   children: [
-                    ...cart.items.map((line) => _CartLine(
-                          line: line,
-                          notesController: _controllerFor(line),
-                          onQuantityChanged: (quantity) =>
-                              cart.updateQuantity(line.cartKey, quantity),
-                          onNotesChanged: (notes) =>
-                              cart.updateSpecialInstructions(
-                            line.cartKey,
-                            notes,
-                          ),
-                          onRemove: () => cart.removeItem(line.cartKey),
-                        )),
-                    const SizedBox(height: 12),
-                    Text('Kitchen Notes / Special Instructions',
-                        style: Theme.of(context).textTheme.titleMedium),
-                    const SizedBox(height: 8),
+                    for (final line in cart.items) ...[
+                      _CartLine(
+                        key: ValueKey(line.cartKey),
+                        line: line,
+                        notesController: _controllerFor(line),
+                        onQuantityChanged: (quantity) =>
+                            cart.updateQuantity(line.cartKey, quantity),
+                        onNotesChanged: (notes) =>
+                            cart.updateSpecialInstructions(line.cartKey, notes),
+                        onRemove: () => _removeLine(cart, line),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                    ],
+                    const SizedBox(height: AppSpacing.sm),
+                    SectionHeader(
+                      title: l10n.text('Kitchen Notes / Special Instructions'),
+                      icon: Icons.edit_note_rounded,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
                     TextField(
                       controller: _orderNotesController,
-                      minLines: 3,
-                      maxLines: 5,
+                      minLines: 2,
+                      maxLines: 4,
                       onChanged: cart.updateOrderNotes,
                       decoration: InputDecoration(
-                        hintText: 'No onions, extra spicy',
-                        alignLabelWithHint: true,
-                        prefixIcon: Icon(Icons.edit_note_rounded),
+                        hintText: l10n.text('No onions, extra spicy'),
                       ),
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    _CartSummary(
+                      itemCount: cart.itemCount,
+                      subtotal: cart.subtotal,
                     ),
                   ],
                 ),
+              ),
+            ),
+      bottomNavigationBar: cart.items.isEmpty
+          ? null
+          : _CheckoutBar(total: cart.total),
+    );
+  }
+
+  void _removeLine(CartProvider cart, CartItem line) {
+    final l10n = context.l10n;
+    final int quantity = line.quantity;
+    final List<String> options = line.selectedOptions;
+    final String notes = line.specialInstructions;
+    cart.removeItem(line.cartKey);
+    _itemNoteControllers.remove(line.cartKey)?.dispose();
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          l10n.isArabic
+              ? 'تمت إزالة ${line.item.localizedName(true)}'
+              : '${line.item.name} removed',
         ),
-        bottomNavigationBar: Consumer<CartProvider>(
-          builder: (context, cart, child) => cart.items.isEmpty
-              ? const SizedBox.shrink()
-              : ClipRRect(
-                  borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(20)),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.7),
-                        border: Border(
-                          top: BorderSide(color: Colors.white.withOpacity(0.8)),
-                        ),
-                      ),
-                      child: SafeArea(
-                        minimum: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text('Total Price',
-                                    style:
-                                        Theme.of(context).textTheme.titleLarge),
-                                Text(
-                                  SaudiFormatters.formatSar(
-                                    cart.total,
-                                    arabic: false,
-                                  ),
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleLarge
-                                      ?.copyWith(color: AppColors.secondary),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Container(
-                              width: double.infinity,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(20),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Theme.of(context)
-                                        .primaryColor
-                                        .withOpacity(0.3),
-                                    blurRadius: 24,
-                                    offset: const Offset(0, 8),
-                                  ),
-                                ],
-                              ),
-                              child: ElevatedButton.icon(
-                                onPressed: () {
-                                  HapticFeedback.mediumImpact();
-                                  Navigator.of(context).pushNamed('/checkout');
-                                },
-                                icon: const Icon(Icons.arrow_forward_rounded),
-                                label: const Text('Proceed to Checkout'),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+        action: SnackBarAction(
+          label: l10n.text('Undo'),
+          onPressed: () {
+            cart.addItem(line.item, selectedOptions: options);
+            final CartItem restored = cart.items.last;
+            cart.updateQuantity(restored.cartKey, quantity);
+            if (notes.isNotEmpty) {
+              cart.updateSpecialInstructions(restored.cartKey, notes);
+            }
+          },
         ),
       ),
     );
   }
 }
 
-class _CartLine extends StatelessWidget {
+class _CartLine extends StatefulWidget {
   final CartItem line;
   final TextEditingController notesController;
   final ValueChanged<int> onQuantityChanged;
@@ -161,6 +158,7 @@ class _CartLine extends StatelessWidget {
   final VoidCallback onRemove;
 
   const _CartLine({
+    super.key,
     required this.line,
     required this.notesController,
     required this.onQuantityChanged,
@@ -169,18 +167,31 @@ class _CartLine extends StatelessWidget {
   });
 
   @override
+  State<_CartLine> createState() => _CartLineState();
+}
+
+class _CartLineState extends State<_CartLine> {
+  late bool _showNotes = widget.line.specialInstructions.isNotEmpty;
+
+  @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final bool arabic = l10n.isArabic;
+    final CartItem line = widget.line;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
     return Card(
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
                   child: FoodItemImage(
                     assetPath: line.item.imageAsset,
                     networkUrl: line.item.imageUrl,
@@ -188,90 +199,96 @@ class _CartLine extends StatelessWidget {
                     height: 72,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        line.item.name,
-                        style:
-                            Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        line.item.description,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Colors.grey[600],
-                              height: 1.4,
-                            ),
+                        line.item.localizedName(arabic),
+                        style: textTheme.titleMedium,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                       if (line.selectedOptions.isNotEmpty) ...[
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 2),
                         Text(
-                          'Options: ${line.selectedOptions.map((option) => line.item.optionLabel(option, false)).join(', ')}',
-                          style: Theme.of(context).textTheme.bodySmall,
+                          line.selectedOptions
+                              .map(
+                                (option) => l10n.text(
+                                  line.item.optionLabel(option, arabic),
+                                ),
+                              )
+                              .join(arabic ? '، ' : ', '),
+                          style: textTheme.bodySmall,
                         ),
                       ],
                       const SizedBox(height: 4),
                       Text(
                         SaudiFormatters.formatSar(
                           line.unitPrice,
-                          arabic: false,
+                          arabic: arabic,
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          _QuantityButton(
-                            icon: Icons.remove,
-                            onPressed: () {
-                              HapticFeedback.lightImpact();
-                              onQuantityChanged(line.quantity - 1);
-                            },
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Text('${line.quantity}'),
-                          ),
-                          _QuantityButton(
-                            icon: Icons.add,
-                            onPressed: () {
-                              HapticFeedback.lightImpact();
-                              onQuantityChanged(line.quantity + 1);
-                            },
-                          ),
-                          const Spacer(),
-                          IconButton(
-                            onPressed: onRemove,
-                            tooltip: 'Remove item',
-                            style: IconButton.styleFrom(
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                            ),
-                            icon: const Icon(Icons.delete_outline_rounded),
-                          ),
-                        ],
+                        style: textTheme.bodySmall,
                       ),
                     ],
                   ),
                 ),
+                IconButton(
+                  onPressed: widget.onRemove,
+                  tooltip: l10n.text('Remove item'),
+                  color: AppColors.textMuted,
+                  icon: const Icon(Icons.delete_outline_rounded),
+                ),
               ],
             ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: notesController,
-              onChanged: onNotesChanged,
-              decoration: InputDecoration(
-                labelText: 'Special instructions',
-                prefixIcon: Icon(Icons.edit_note_rounded),
-              ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                _QuantityStepper(
+                  quantity: line.quantity,
+                  onChanged: (quantity) {
+                    HapticFeedback.lightImpact();
+                    widget.onQuantityChanged(quantity);
+                  },
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: _showNotes
+                      ? const SizedBox.shrink()
+                      : Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton.icon(
+                            onPressed: () => setState(() => _showNotes = true),
+                            icon: const Icon(Icons.edit_note_rounded, size: 20),
+                            label: Text(
+                              l10n.text('Add note'),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  SaudiFormatters.formatSar(line.total, arabic: arabic),
+                  style: textTheme.titleMedium?.copyWith(
+                    color: AppColors.secondary,
+                  ),
+                ),
+              ],
             ),
+            if (_showNotes) ...[
+              const SizedBox(height: AppSpacing.sm),
+              TextField(
+                controller: widget.notesController,
+                onChanged: widget.onNotesChanged,
+                decoration: InputDecoration(
+                  labelText: l10n.text('Special instructions'),
+                  isDense: true,
+                  prefixIcon: const Icon(Icons.edit_note_rounded),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -279,79 +296,139 @@ class _CartLine extends StatelessWidget {
   }
 }
 
-class _QuantityButton extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onPressed;
+class _QuantityStepper extends StatelessWidget {
+  final int quantity;
+  final ValueChanged<int> onChanged;
 
-  const _QuantityButton({required this.icon, required this.onPressed});
+  const _QuantityStepper({required this.quantity, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
-    return IconButton.filledTonal(
-      onPressed: onPressed,
-      icon: Icon(icon, size: 18),
-      visualDensity: VisualDensity.compact,
-      style: IconButton.styleFrom(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
+    final l10n = context.l10n;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: l10n.text('Decrease quantity'),
+            visualDensity: VisualDensity.compact,
+            onPressed: () => onChanged(quantity - 1),
+            icon: Icon(
+              quantity <= 1 ? Icons.delete_outline_rounded : Icons.remove,
+              size: 18,
+            ),
+          ),
+          SizedBox(
+            width: 24,
+            child: Text(
+              '$quantity',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          IconButton(
+            tooltip: l10n.text('Increase quantity'),
+            visualDensity: VisualDensity.compact,
+            onPressed: () => onChanged(quantity + 1),
+            icon: const Icon(Icons.add, size: 18),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _EmptyCart extends StatelessWidget {
-  const _EmptyCart();
+class _CartSummary extends StatelessWidget {
+  final int itemCount;
+  final double subtotal;
+
+  const _CartSummary({required this.itemCount, required this.subtotal});
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0.94, end: 1),
-          duration: const Duration(milliseconds: 360),
-          curve: Curves.easeOutCubic,
-          builder: (context, scale, child) => Transform.scale(
-            scale: scale,
-            child: child,
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 76,
-                      height: 76,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.shopping_bag_outlined,
-                          size: 38, color: AppColors.primary),
-                    ),
-                    const SizedBox(height: 18),
-                    Text('Your cart is empty',
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.titleLarge),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Add something delicious from the menu and it will appear here.',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: 22),
-                    FilledButton.icon(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.restaurant_menu_rounded),
-                      label: const Text('Browse Menu'),
-                    ),
-                  ],
+    final l10n = context.l10n;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.isArabic
+                      ? 'المجموع الفرعي ($itemCount)'
+                      : 'Subtotal ($itemCount ${itemCount == 1 ? 'item' : 'items'})',
+                  style: textTheme.bodyMedium,
                 ),
+              ),
+              Text(
+                SaudiFormatters.formatSar(subtotal, arabic: l10n.isArabic),
+                style: textTheme.titleSmall,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            l10n.text('Delivery fees and promo codes are added at checkout.'),
+            style: textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CheckoutBar extends StatelessWidget {
+  final double total;
+
+  const _CheckoutBar({required this.total});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.cardSurface,
+        border: Border(top: BorderSide(color: AppColors.outline)),
+      ),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(
+          AppSpacing.page,
+          AppSpacing.md,
+          AppSpacing.page,
+          AppSpacing.md,
+        ),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppSpacing.maxContentWidth,
+            ),
+            child: FilledButton(
+              onPressed: () {
+                HapticFeedback.mediumImpact();
+                Navigator.of(context).pushNamed('/checkout');
+              },
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.text('Proceed to Checkout'),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Text(SaudiFormatters.formatSar(total, arabic: l10n.isArabic)),
+                ],
               ),
             ),
           ),

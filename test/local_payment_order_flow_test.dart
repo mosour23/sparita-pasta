@@ -9,6 +9,7 @@ import 'package:restaurant_ordering_app/models/food_item_model.dart';
 import 'package:restaurant_ordering_app/providers/cart_provider.dart';
 import 'package:restaurant_ordering_app/screens/home_screen.dart';
 import 'package:restaurant_ordering_app/screens/payment_screen.dart';
+import 'package:restaurant_ordering_app/screens/profile_screen.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -17,15 +18,13 @@ void main() {
     () => SharedPreferences.setMockInitialValues({'app_language_v2': 'en'}),
   );
 
-  testWidgets('Cash on Delivery saves the order and returns Home', (
-    tester,
-  ) async {
+  testWidgets('Cash saves the order and returns Home', (tester) async {
     await _openCheckout(tester, 'Cash Customer');
-    await _submitOrder(tester, paymentMethod: 'Cash on Delivery');
+    await _submitOrder(tester, chipLabel: 'Cash', actionLabel: 'Place Order');
 
     expect(find.text('Order confirmed'), findsOneWidget);
     final order = await _orderForCustomer('Cash Customer');
-    expect(order['payment_method'], 'Cash on Delivery');
+    expect(order['payment_method'], 'Cash');
     expect(order['total_sar'], greaterThan(0));
     expect(order['status'], 'pending');
     final items = await AdminRepository.demo().orderItems(
@@ -43,7 +42,11 @@ void main() {
     'Visa / Mastercard opens payment, saves order, and returns Home',
     (tester) async {
       await _openCheckout(tester, 'Card Customer');
-      await _submitOrder(tester, paymentMethod: 'Visa / Mastercard');
+      await _submitOrder(
+        tester,
+        chipLabel: 'Cards',
+        actionLabel: 'Continue to payment',
+      );
 
       expect(find.byType(PaymentScreen), findsOneWidget);
       expect(find.byType(TextField), findsNWidgets(3));
@@ -118,19 +121,18 @@ Future<void> _openCheckout(WidgetTester tester, String customerName) async {
 
 Future<void> _submitOrder(
   WidgetTester tester, {
-  required String paymentMethod,
+  required String chipLabel,
+  required String actionLabel,
 }) async {
   final scrollable = find.byType(Scrollable).first;
   await tester.scrollUntilVisible(
-    find.text(paymentMethod),
+    find.text(chipLabel),
     200,
     scrollable: scrollable,
   );
-  await tester.tap(find.text(paymentMethod));
+  await tester.tap(find.text(chipLabel));
   await tester.pumpAndSettle();
-  final placeOrder = find.textContaining('Place Order');
-  await tester.scrollUntilVisible(placeOrder, 250, scrollable: scrollable);
-  await tester.tap(placeOrder);
+  await tester.tap(find.text(actionLabel));
   await tester.pumpAndSettle();
 }
 
@@ -143,7 +145,20 @@ Future<void> _openAdminAndCheckOrder(
   WidgetTester tester,
   Map<String, dynamic> order,
 ) async {
-  await tester.tap(find.byTooltip('Restaurant admin'));
+  // Staff reach the admin area from the Profile tab.
+  await tester.tap(find.text('Profile'));
+  await tester.pumpAndSettle();
+  await tester.scrollUntilVisible(
+    find.text('Restaurant admin'),
+    300,
+    scrollable: find
+        .descendant(
+          of: find.byType(ProfileScreen),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.tap(find.text('Restaurant admin'));
   await tester.pumpAndSettle();
   expect(find.text(order['order_number'] as String), findsOneWidget);
   await tester.tap(find.text(order['order_number'] as String));

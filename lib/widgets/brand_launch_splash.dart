@@ -113,7 +113,7 @@ class _BrandLaunchSplashState extends State<BrandLaunchSplash>
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: AppColors.subtle.withOpacity(0.42),
+                            color: AppColors.subtle.withValues(alpha: 0.42),
                             width: 1.4,
                           ),
                         ),
@@ -146,7 +146,9 @@ class _BrandLaunchSplashState extends State<BrandLaunchSplash>
                             borderRadius: BorderRadius.circular(26),
                             boxShadow: [
                               BoxShadow(
-                                color: AppColors.secondary.withOpacity(0.12),
+                                color: AppColors.secondary.withValues(
+                                  alpha: 0.12,
+                                ),
                                 blurRadius: 28,
                                 offset: const Offset(0, 12),
                               ),
@@ -185,7 +187,7 @@ class _BrandLaunchSplashState extends State<BrandLaunchSplash>
                   width: 108 + 30 * _controller.value,
                   height: 3,
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withOpacity(0.72),
+                    color: AppColors.primary.withValues(alpha: 0.72),
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),

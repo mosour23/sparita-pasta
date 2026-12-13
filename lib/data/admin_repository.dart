@@ -8,61 +8,63 @@ import '../models/reservation.dart';
 class AdminRepository {
   AdminRepository(this.client) : isDemo = false;
 
-  AdminRepository.demo()
-      : client = null,
-        isDemo = true;
+  AdminRepository.demo() : client = null, isDemo = true;
 
   final SupabaseClient? client;
   final bool isDemo;
 
   static final List<Map<String, dynamic>> _demoMenuItems =
       FoodItemModel.mockPopular().asMap().entries.map((entry) {
-    final item = entry.value;
-    return <String, dynamic>{
-      'id': item.id,
-      'category_id': item.categoryId,
-      'name_en': item.name,
-      'name_ar': item.nameArabic ?? '',
-      'description_en': item.description,
-      'description_ar': item.descriptionArabic ?? '',
-      'price_sar': item.price,
-      'image_url': item.imageUrl ?? item.imageAsset,
-      'is_featured': item.isFeatured,
-      'is_available': true,
-      'allergen_codes': item.allergenCodes,
-      'sort_order': entry.key,
-    };
-  }).toList();
+        final item = entry.value;
+        return <String, dynamic>{
+          'id': item.id,
+          'category_id': item.categoryId,
+          'name_en': item.name,
+          'name_ar': item.nameArabic ?? '',
+          'description_en': item.description,
+          'description_ar': item.descriptionArabic ?? '',
+          'price_sar': item.price,
+          'image_url': item.imageUrl ?? item.imageAsset,
+          'is_featured': item.isFeatured,
+          'is_available': true,
+          'allergen_codes': item.allergenCodes,
+          'sort_order': entry.key,
+        };
+      }).toList();
 
-  static final List<Map<String, dynamic>> _demoCategories =
-      CategoryModel.mock().asMap().entries.map((entry) {
-    final category = entry.value;
-    return <String, dynamic>{
-      'id': category.id,
-      'name_en': category.name,
-      'name_ar': category.nameArabic ?? '',
-      'sort_order': entry.key,
-      'is_active': true,
-    };
-  }).toList();
+  static final List<Map<String, dynamic>> _demoCategories = CategoryModel.mock()
+      .asMap()
+      .entries
+      .map((entry) {
+        final category = entry.value;
+        return <String, dynamic>{
+          'id': category.id,
+          'name_en': category.name,
+          'name_ar': category.nameArabic ?? '',
+          'sort_order': entry.key,
+          'is_active': true,
+        };
+      })
+      .toList();
 
-  static final List<Map<String, dynamic>> _demoBranches =
-      restaurantBranches.map((branch) {
-    return <String, dynamic>{
-      'id': branch.id,
-      'name_en': branch.nameKey,
-      'name_ar': branch.nameArabic ?? '',
-      'address_en': branch.addressKey,
-      'address_ar': branch.addressArabic ?? '',
-      'phone': branch.phone,
-      'whatsapp_number': branch.whatsappNumber,
-      'map_query': branch.mapQuery,
-      'opening_hours_en':
-          branch.openingHoursEnglish ?? 'Open daily, 2:00 PM - 3:00 AM',
-      'opening_hours_ar': branch.openingHoursArabic ?? '',
-      'is_active': true,
-    };
-  }).toList();
+  static final List<Map<String, dynamic>> _demoBranches = restaurantBranches
+      .map((branch) {
+        return <String, dynamic>{
+          'id': branch.id,
+          'name_en': branch.nameKey,
+          'name_ar': branch.nameArabic ?? '',
+          'address_en': branch.addressKey,
+          'address_ar': branch.addressArabic ?? '',
+          'phone': branch.phone,
+          'whatsapp_number': branch.whatsappNumber,
+          'map_query': branch.mapQuery,
+          'opening_hours_en':
+              branch.openingHoursEnglish ?? 'Open daily, 2:00 PM - 3:00 AM',
+          'opening_hours_ar': branch.openingHoursArabic ?? '',
+          'is_active': true,
+        };
+      })
+      .toList();
 
   static final Map<String, List<Map<String, dynamic>>> _demoOptionGroups = {};
   static final List<Map<String, dynamic>> _demoOrders = [];
@@ -110,10 +112,10 @@ class AdminRepository {
       if (index >= 0) _demoOrders[index]['status'] = status;
       return;
     }
-    await _client.rpc('set_order_status', params: {
-      'p_order_id': orderId,
-      'p_new_status': status,
-    });
+    await _client.rpc(
+      'set_order_status',
+      params: {'p_order_id': orderId, 'p_new_status': status},
+    );
   }
 
   /// Saves an order for the current Local Demo Mode session only.
@@ -178,8 +180,9 @@ class AdminRepository {
         });
       } else {
         final index = _demoMenuItems.indexWhere((item) => item['id'] == id);
-        if (index >= 0)
+        if (index >= 0) {
           _demoMenuItems[index] = {..._demoMenuItems[index], ...values};
+        }
       }
       return;
     }
@@ -198,7 +201,8 @@ class AdminRepository {
     }
     await _client
         .from('menu_items')
-        .update({'is_available': available}).eq('id', id);
+        .update({'is_available': available})
+        .eq('id', id);
   }
 
   Future<List<Map<String, dynamic>>> optionGroups(String itemId) async {
@@ -214,7 +218,9 @@ class AdminRepository {
   }
 
   Future<void> addOptionGroup(
-      String itemId, Map<String, dynamic> values) async {
+    String itemId,
+    Map<String, dynamic> values,
+  ) async {
     if (isDemo) {
       final groups = _demoOptionGroups.putIfAbsent(itemId, () => []);
       groups.add({
@@ -252,9 +258,10 @@ class AdminRepository {
       }
       return;
     }
-    await _client
-        .from('option_choices')
-        .insert({...values, 'group_id': groupId});
+    await _client.from('option_choices').insert({
+      ...values,
+      'group_id': groupId,
+    });
   }
 
   Future<List<Map<String, dynamic>>> branches() async {
@@ -271,16 +278,17 @@ class AdminRepository {
   Future<void> updateBranch(String id, Map<String, dynamic> values) async {
     if (isDemo) {
       final index = _demoBranches.indexWhere((branch) => branch['id'] == id);
-      if (index >= 0)
+      if (index >= 0) {
         _demoBranches[index] = {..._demoBranches[index], ...values};
+      }
       return;
     }
     await _client.from('branches').update(values).eq('id', id);
   }
 
   static List<Map<String, dynamic>> _copyRows(
-          List<Map<String, dynamic>> rows) =>
-      rows.map((row) => Map<String, dynamic>.from(row)).toList();
+    List<Map<String, dynamic>> rows,
+  ) => rows.map((row) => Map<String, dynamic>.from(row)).toList();
 
   static List<Map<String, dynamic>> _maps(dynamic rows) => (rows as List)
       .map((row) => Map<String, dynamic>.from(row as Map))

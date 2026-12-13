@@ -1,200 +1,157 @@
 import 'package:flutter/material.dart';
-import '../models/food_item_model.dart';
+
 import '../l10n/app_localizations.dart';
+import '../models/food_item_model.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../utils/saudi_formatters.dart';
+import 'chef_picks_section.dart' show AddToCartButton;
 import 'food_item_image.dart';
 import 'food_item_options_sheet.dart';
 
-/// A single row in the "Popular Items" vertical list on the Home Screen.
+/// A dish row used in the Home menu list and the Menu tab.
+///
+/// Names, descriptions and prices follow the app language.
 class PopularItemCard extends StatelessWidget {
   final FoodItemModel item;
   final VoidCallback? onTap;
-  final bool englishOnly;
+
+  /// Shows the small "Chef's pick" tag. Off by default so lists where most
+  /// dishes are featured don't repeat the same badge on every row.
+  final bool showFeaturedBadge;
 
   const PopularItemCard({
     super.key,
     required this.item,
     this.onTap,
-    this.englishOnly = false,
+    this.showFeaturedBadge = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 30,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: onTap ?? () => showFoodItemOptionsSheet(context, item),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Hero(
-                  tag: 'dish_image_${item.id}',
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: FoodItemImage(
-                      assetPath: item.imageAsset,
-                      networkUrl: item.imageUrl,
-                      width: 84,
-                      height: 84,
-                      fit: BoxFit.cover,
-                    ),
+    final bool isArabic = context.l10n.isArabic;
+    final VoidCallback open =
+        onTap ?? () => showFoodItemOptionsSheet(context, item);
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: open,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Row(
+            children: [
+              Hero(
+                tag: 'dish_image_${item.id}',
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                  child: FoodItemImage(
+                    assetPath: item.imageAsset,
+                    networkUrl: item.imageUrl,
+                    width: 88,
+                    height: 88,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        englishOnly
-                            ? item.name
-                            : context.l10n.text(
-                                item.localizedName(context.l10n.isArabic),
-                              ),
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        englishOnly
-                            ? item.description
-                            : context.l10n.text(
-                                item.localizedDescription(
-                                  context.l10n.isArabic,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      context.l10n.text(item.localizedName(isArabic)),
+                      style: Theme.of(context).textTheme.titleMedium,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      context.l10n.text(item.localizedDescription(isArabic)),
+                      style: Theme.of(context).textTheme.bodySmall,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                SaudiFormatters.formatSar(
+                                  item.price,
+                                  arabic: isArabic,
+                                ),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 15,
+                                  color: AppColors.secondary,
                                 ),
                               ),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Colors.grey[600],
-                          height: 1.4,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      if (item.rating > 0 || item.isFeatured) ...[
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            if (item.rating > 0) ...[
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.star_rounded,
-                                    size: 16,
-                                    color: AppColors.primary,
-                                  ),
-                                  const SizedBox(width: 2),
-                                  Text(
-                                    item.rating.toStringAsFixed(1),
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.textPrimary,
+                              if (item.rating > 0)
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.star_rounded,
+                                      size: 15,
+                                      color: AppColors.warning,
                                     ),
-                                  ),
-                                ],
-                              ),
+                                    const SizedBox(width: 2),
+                                    Text(
+                                      item.rating.toStringAsFixed(1),
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.labelMedium,
+                                    ),
+                                  ],
+                                ),
+                              if (showFeaturedBadge && item.isFeatured)
+                                _Tag(label: context.l10n.text("CHEF'S PICK")),
                             ],
-                            if (item.isFeatured) ...[
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primary.withOpacity(0.15),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  englishOnly
-                                      ? "CHEF'S PICK"
-                                      : context.l10n.text("CHEF'S PICK"),
-                                  style: TextStyle(
-                                    color: AppColors.primary,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        AddToCartButton(
+                          tooltip: context.l10n.text('Add to cart'),
+                          onPressed: open,
                         ),
                       ],
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 10),
-                SizedBox(
-                  width: 82,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      SizedBox(
-                        width: double.infinity,
-                        child: Text(
-                          SaudiFormatters.formatSar(
-                            item.price,
-                            arabic: !englishOnly && context.l10n.isArabic,
-                          ),
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.secondary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Material(
-                        color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(14),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () => showFoodItemOptionsSheet(context, item),
-                          child: const SizedBox(
-                            width: 40,
-                            height: 40,
-                            child: Icon(
-                              Icons.add_rounded,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Tag extends StatelessWidget {
+  const _Tag({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: AppColors.primary,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );

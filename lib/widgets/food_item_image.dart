@@ -20,14 +20,11 @@ class FoodItemImage extends StatelessWidget {
   });
 
   Widget _fallback() => Container(
-        width: width,
-        height: height,
-        color: AppColors.primary.withValues(alpha: 0.1),
-        child: const Icon(
-          Icons.restaurant_rounded,
-          color: AppColors.primary,
-        ),
-      );
+    width: width,
+    height: height,
+    color: AppColors.primary.withValues(alpha: 0.1),
+    child: const Icon(Icons.restaurant_rounded, color: AppColors.primary),
+  );
 
   @override
   Widget build(BuildContext context) {

@@ -102,7 +102,10 @@ class _FlashDealCard extends StatelessWidget {
         elevation: 4,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: AppColors.primary.withOpacity(0.3), width: 2),
+          side: BorderSide(
+            color: AppColors.primary.withValues(alpha: 0.3),
+            width: 2,
+          ),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -119,7 +122,7 @@ class _FlashDealCard extends StatelessWidget {
                       child: Container(
                         width: double.infinity,
                         height: 100,
-                        color: AppColors.primary.withOpacity(0.1),
+                        color: AppColors.primary.withValues(alpha: 0.1),
                         child: const Icon(
                           Icons.fastfood_rounded,
                           color: AppColors.primary,
@@ -221,7 +224,7 @@ class _FlashDealCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.primary.withOpacity(0.4),
+                        color: AppColors.primary.withValues(alpha: 0.4),
                         blurRadius: 8,
                         offset: const Offset(0, 2),
                       ),

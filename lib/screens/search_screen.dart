@@ -2,10 +2,43 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
+import '../models/food_item_model.dart';
+import '../providers/cart_provider.dart';
 import '../providers/catalog_provider.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import '../widgets/category_chip_list.dart';
+import '../widgets/dish_card_skeleton.dart';
 import '../widgets/popular_item_card.dart';
+import '../widgets/section_header.dart';
+import 'home_screen.dart' show CartIconButton, ViewCartBar;
 
+/// Returns the menu items that match [query] and [categoryId].
+///
+/// The query is matched case-insensitively against English and Arabic names,
+/// descriptions and the category name.
+List<FoodItemModel> filterMenuItems(
+  List<FoodItemModel> items, {
+  String query = '',
+  String? categoryId,
+  Map<String, String> categoryNames = const {},
+  bool arabic = false,
+}) {
+  final String normalized = query.trim().toLowerCase();
+  return items.where((item) {
+    if (categoryId != null && item.categoryId != categoryId) return false;
+    if (normalized.isEmpty) return true;
+    final String searchable = [
+      item.name,
+      item.localizedName(arabic),
+      item.description,
+      item.localizedDescription(arabic),
+      categoryNames[item.categoryId] ?? '',
+    ].join(' ').toLowerCase();
+    return searchable.contains(normalized);
+  }).toList();
+}
+
+/// The Menu tab: the full menu with search and category filters.
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
 
@@ -16,6 +49,7 @@ class SearchScreen extends StatefulWidget {
 class _SearchScreenState extends State<SearchScreen> {
   final TextEditingController _controller = TextEditingController();
   String _query = '';
+  String? _categoryId;
 
   @override
   void dispose() {
@@ -23,146 +57,146 @@ class _SearchScreenState extends State<SearchScreen> {
     super.dispose();
   }
 
-  void _search(String query) => setState(() => _query = query);
+  void _clearFilters() {
+    _controller.clear();
+    setState(() {
+      _query = '';
+      _categoryId = null;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final catalog = context.watch<CatalogProvider>();
-    final items = catalog.items;
-    final isArabic = context.l10n.isArabic;
-    final normalizedQuery = _query.trim().toLowerCase();
-    final categoryNames = {
+    final cart = context.watch<CartProvider>();
+    final bool arabic = l10n.isArabic;
+    final Map<String, String> categoryNames = {
       for (final category in catalog.categories)
-        category.id: category.localizedName(isArabic).toLowerCase(),
+        category.id: category.localizedName(arabic),
     };
-    final results = normalizedQuery.isEmpty
-        ? items.take(0).toList()
-        : items.where((item) {
-            final searchableText = [
-              item.name,
-              item.localizedName(isArabic),
-              item.description,
-              item.localizedDescription(isArabic),
-              categoryNames[item.categoryId] ?? '',
-            ].join(' ').toLowerCase();
-            return searchableText.contains(normalizedQuery);
-          }).toList();
-    final featuredItems = items
-        .where((item) => item.isFeatured)
-        .take(5)
-        .toList();
-    final popularItems = featuredItems.isNotEmpty
-        ? featuredItems
-        : items.take(5).toList();
+    final List<FoodItemModel> results = filterMenuItems(
+      catalog.items,
+      query: _query,
+      categoryId: _categoryId,
+      categoryNames: {
+        for (final entry in categoryNames.entries)
+          entry.key: entry.value.toLowerCase(),
+      },
+      arabic: arabic,
+    );
+    final bool filtering = _query.trim().isNotEmpty || _categoryId != null;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Search dishes')),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-            child: TextField(
-              controller: _controller,
-              onChanged: _search,
-              decoration: InputDecoration(
-                hintText: 'Search by dish name',
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: _controller.text.isEmpty
-                    ? null
-                    : IconButton(
-                        onPressed: () {
-                          _controller.clear();
-                          _search('');
-                        },
-                        icon: const Icon(Icons.clear_rounded),
-                      ),
-                filled: true,
-                fillColor: AppColors.cardSurface,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: normalizedQuery.isEmpty
-                ? popularItems.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'Popular items will appear here when the menu is available.',
-                            textAlign: TextAlign.center,
-                          ),
-                        )
-                      : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                          itemCount: popularItems.length + 1,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 12),
-                          itemBuilder: (context, index) {
-                            if (index == 0) {
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 4),
-                                child: Text(
-                                  'Popular Items',
-                                  style: Theme.of(context).textTheme.titleLarge,
-                                ),
-                              );
-                            }
-                            return PopularItemCard(
-                              item: popularItems[index - 1],
-                              englishOnly: true,
-                            );
-                          },
-                        )
-                : results.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 76,
-                            height: 76,
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.1),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.search_off_rounded,
-                              color: AppColors.primary,
-                              size: 36,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'No dishes found',
-                            style: Theme.of(context).textTheme.titleLarge,
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Try another dish name or check your spelling.',
-                            style: Theme.of(context).textTheme.bodyMedium,
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                    itemCount: results.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
-                    itemBuilder: (context, index) => PopularItemCard(
-                      item: results[index],
-                      englishOnly: true,
-                    ),
-                  ),
-          ),
+      appBar: AppBar(
+        title: Text(l10n.text('Menu')),
+        actions: [
+          CartIconButton(itemCount: cart.itemCount),
+          const SizedBox(width: AppSpacing.lg),
         ],
       ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppSpacing.maxContentWidth,
+          ),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.page,
+                  AppSpacing.sm,
+                  AppSpacing.page,
+                  AppSpacing.md,
+                ),
+                child: TextField(
+                  controller: _controller,
+                  onChanged: (value) => setState(() => _query = value),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: l10n.text('Search dishes, categories...'),
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _controller.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: l10n.text('Clear search'),
+                            onPressed: () {
+                              _controller.clear();
+                              setState(() => _query = '');
+                            },
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                  ),
+                ),
+              ),
+              CategoryChipList(
+                categories: catalog.categories,
+                selectedCategoryId: _categoryId,
+                onSelected: (id) => setState(() => _categoryId = id),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.page,
+                ),
+                child: SectionHeader(
+                  title: filtering
+                      ? l10n.text('Results')
+                      : l10n.text('All dishes'),
+                  actionLabel: filtering ? l10n.text('Clear filters') : null,
+                  onAction: filtering ? _clearFilters : null,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Expanded(child: _buildList(context, catalog, results)),
+            ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: cart.itemCount > 0
+          ? ViewCartBar(itemCount: cart.itemCount, total: cart.total)
+          : null,
+    );
+  }
+
+  Widget _buildList(
+    BuildContext context,
+    CatalogProvider catalog,
+    List<FoodItemModel> results,
+  ) {
+    final l10n = context.l10n;
+    const EdgeInsets padding = EdgeInsets.fromLTRB(
+      AppSpacing.page,
+      AppSpacing.xs,
+      AppSpacing.page,
+      AppSpacing.xxl,
+    );
+    if (catalog.isLoading) {
+      return ListView.separated(
+        padding: padding,
+        itemCount: 5,
+        separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
+        itemBuilder: (_, __) => const DishCardSkeleton(),
+      );
+    }
+    if (results.isEmpty) {
+      return SingleChildScrollView(
+        padding: padding,
+        child: StatusMessage(
+          icon: Icons.search_off_rounded,
+          title: l10n.text('No dishes found'),
+          message: l10n.text('Try another word or category.'),
+          actionLabel: l10n.text('Clear filters'),
+          onAction: _clearFilters,
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: padding,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      itemCount: results.length,
+      separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
+      itemBuilder: (context, index) => PopularItemCard(item: results[index]),
     );
   }
 }

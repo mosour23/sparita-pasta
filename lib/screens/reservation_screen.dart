@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/admin_repository.dart';
+import '../l10n/app_localizations.dart';
 import '../models/reservation.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 
 class ReservationScreen extends StatefulWidget {
   const ReservationScreen({super.key});
@@ -13,7 +15,8 @@ class ReservationScreen extends StatefulWidget {
 }
 
 class _ReservationScreenState extends State<ReservationScreen> {
-  DateTime _date = DateTime.now();
+  // Default to 7 PM today, or tomorrow when that slot is too close.
+  DateTime _date = _defaultReservationDate(DateTime.now());
   TimeOfDay _time = const TimeOfDay(hour: 19, minute: 0);
   int _guests = 2;
   bool _familySection = false;
@@ -23,7 +26,6 @@ class _ReservationScreenState extends State<ReservationScreen> {
     final today = DateUtils.dateOnly(DateTime.now());
     final selected = await showDatePicker(
       context: context,
-      locale: const Locale('en', 'SA'),
       initialDate: _date.isBefore(today) ? today : _date,
       firstDate: today,
       lastDate: today.add(const Duration(days: 365)),
@@ -35,20 +37,32 @@ class _ReservationScreenState extends State<ReservationScreen> {
     final selected = await showTimePicker(
       context: context,
       initialTime: _time,
-      helpText: 'SELECT A RESERVATION TIME',
-      builder: (context, child) => Localizations.override(
-        context: context,
-        locale: const Locale('en', 'SA'),
-        child: child!,
-      ),
+      helpText: context.l10n.text('Choose a reservation time'),
     );
     if (selected != null) setState(() => _time = selected);
   }
 
+  DateTime get _selectedDateTime =>
+      DateTime(_date.year, _date.month, _date.day, _time.hour, _time.minute);
+
   Future<void> _confirmReservation() async {
+    final l10n = context.l10n;
+    final now = DateTime.now();
+    if (_selectedDateTime.isBefore(now)) {
+      HapticFeedback.heavyImpact();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              l10n.text('That time has already passed. Choose a later time.'),
+            ),
+          ),
+        );
+      return;
+    }
     HapticFeedback.mediumImpact();
     setState(() => _saving = true);
-    final now = DateTime.now();
     final reservation = Reservation(
       id: 'reservation_${now.microsecondsSinceEpoch}',
       date: DateUtils.dateOnly(_date),
@@ -76,15 +90,37 @@ class _ReservationScreenState extends State<ReservationScreen> {
             size: 32,
           ),
         ),
-        title: const Text('Reservation saved'),
-        content: const Text(
-          'This demo reservation is available in Admin > Reservations for this session.',
-          textAlign: TextAlign.center,
+        title: Text(l10n.text('Reservation saved')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${_dateLabel(_date, l10n.isArabic)} · ${_timeLabel(_time, l10n.isArabic)}',
+              textAlign: TextAlign.center,
+              style: Theme.of(dialogContext).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              [
+                l10n.guestCount(_guests),
+                if (_familySection) l10n.text('Family Section'),
+              ].join(' · '),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              l10n.text(
+                'This demo reservation is available in Admin > Reservations for this session.',
+              ),
+              textAlign: TextAlign.center,
+              style: Theme.of(dialogContext).textTheme.bodySmall,
+            ),
+          ],
         ),
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Continue'),
+            child: Text(l10n.text('Continue')),
           ),
         ],
       ),
@@ -93,38 +129,47 @@ class _ReservationScreenState extends State<ReservationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final bool arabic = l10n.isArabic;
     return Scaffold(
-      appBar: AppBar(title: const Text('Reserve a Table')),
+      appBar: AppBar(title: Text(l10n.text('Reserve a Table'))),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.page,
+              AppSpacing.sm,
+              AppSpacing.page,
+              AppSpacing.section,
+            ),
             children: [
               Text(
-                'Make it a special occasion',
+                l10n.text('Make it a special occasion'),
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 6),
               Text(
-                'Choose a date, time, and the space that suits your group.',
+                l10n.text(
+                  'Choose a date, time, and the space that suits your group.',
+                ),
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: 22),
               _ReservationSectionCard(
-                title: 'Date and time',
+                title: l10n.text('Date and time'),
                 icon: Icons.calendar_month_rounded,
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final dateTile = _PickerTile(
-                      label: 'Date',
-                      value: _dateLabel(_date),
+                      label: l10n.text('Date'),
+                      value: _dateLabel(_date, arabic),
                       icon: Icons.calendar_today_rounded,
                       onTap: _chooseDate,
                     );
                     final timeTile = _PickerTile(
-                      label: 'Time',
-                      value: _timeLabel(_time),
+                      label: l10n.text('Time'),
+                      value: _timeLabel(_time, arabic),
                       icon: Icons.schedule_rounded,
                       onTap: _chooseTime,
                     );
@@ -149,33 +194,30 @@ class _ReservationScreenState extends State<ReservationScreen> {
               ),
               const SizedBox(height: 16),
               _ReservationSectionCard(
-                title: 'Your party',
+                title: l10n.text('Your party'),
                 icon: Icons.groups_rounded,
                 child: Column(
                   children: [
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Number of guests',
-                                style: TextStyle(fontWeight: FontWeight.w600),
+                                l10n.text('Number of guests'),
+                                style: Theme.of(context).textTheme.titleSmall,
                               ),
-                              SizedBox(height: 3),
+                              const SizedBox(height: 3),
                               Text(
-                                'Select up to 12 guests',
-                                style: TextStyle(
-                                  color: AppColors.secondary,
-                                  fontSize: 12.5,
-                                ),
+                                l10n.text('Select up to 12 guests'),
+                                style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],
                           ),
                         ),
                         IconButton.filledTonal(
-                          tooltip: 'Remove one guest',
+                          tooltip: l10n.text('Remove one guest'),
                           onPressed: _guests > 1
                               ? () => setState(() => _guests--)
                               : null,
@@ -194,7 +236,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
                           ),
                         ),
                         IconButton.filledTonal(
-                          tooltip: 'Add one guest',
+                          tooltip: l10n.text('Add one guest'),
                           onPressed: _guests < 12
                               ? () => setState(() => _guests++)
                               : null,
@@ -208,12 +250,14 @@ class _ReservationScreenState extends State<ReservationScreen> {
                       value: _familySection,
                       onChanged: (value) =>
                           setState(() => _familySection = value),
-                      title: const Text(
-                        'Family Section (Privacy)',
-                        style: TextStyle(fontWeight: FontWeight.w600),
+                      title: Text(
+                        l10n.text('Family Section (Privacy)'),
+                        style: Theme.of(context).textTheme.titleSmall,
                       ),
-                      subtitle: const Text(
-                        'Request a family section for added privacy.',
+                      subtitle: Text(
+                        l10n.text(
+                          'Request a family section for added privacy.',
+                        ),
                       ),
                       secondary: const Icon(
                         Icons.family_restroom_rounded,
@@ -224,25 +268,30 @@ class _ReservationScreenState extends State<ReservationScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              Card(
-                color: AppColors.secondary.withValues(alpha: 0.06),
-                child: const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.info_outline_rounded,
-                        color: AppColors.secondary,
-                      ),
-                      SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceMuted,
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.info_outline_rounded,
+                      size: 20,
+                      color: AppColors.textMuted,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        l10n.text(
                           'Demo booking: your request is saved in this app session and can be reviewed by the admin.',
                         ),
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -259,31 +308,19 @@ class _ReservationScreenState extends State<ReservationScreen> {
                 constraints: const BoxConstraints(maxWidth: 680),
                 child: SizedBox(
                   width: double.infinity,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Theme.of(
-                            context,
-                          ).primaryColor.withValues(alpha: 0.3),
-                          blurRadius: 24,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    child: FilledButton.icon(
-                      onPressed: _saving ? null : _confirmReservation,
-                      icon: _saving
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.event_available_rounded),
-                      label: Text(
+                  child: FilledButton.icon(
+                    onPressed: _saving ? null : _confirmReservation,
+                    icon: _saving
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.event_available_rounded),
+                    label: Text(
+                      l10n.text(
                         _saving ? 'Saving reservation…' : 'Confirm Reservation',
                       ),
                     ),
@@ -319,7 +356,12 @@ class _ReservationSectionCard extends StatelessWidget {
             children: [
               Icon(icon, color: AppColors.primary),
               const SizedBox(width: 10),
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -344,7 +386,7 @@ class _PickerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: AppColors.background,
+    color: AppColors.surfaceMuted,
     borderRadius: BorderRadius.circular(16),
     child: InkWell(
       borderRadius: BorderRadius.circular(16),
@@ -373,10 +415,7 @@ class _PickerTile extends StatelessWidget {
   );
 }
 
-String _dateLabel(DateTime value) =>
-    '${_monthName(value.month)} ${value.day}, ${value.year}';
-
-String _monthName(int month) => const [
+const List<String> _englishMonths = [
   'January',
   'February',
   'March',
@@ -389,10 +428,39 @@ String _monthName(int month) => const [
   'October',
   'November',
   'December',
-][month - 1];
+];
 
-String _timeLabel(TimeOfDay time) {
+const List<String> _arabicMonths = [
+  'يناير',
+  'فبراير',
+  'مارس',
+  'أبريل',
+  'مايو',
+  'يونيو',
+  'يوليو',
+  'أغسطس',
+  'سبتمبر',
+  'أكتوبر',
+  'نوفمبر',
+  'ديسمبر',
+];
+
+String _dateLabel(DateTime value, [bool arabic = false]) => arabic
+    ? '${value.day} ${_arabicMonths[value.month - 1]} ${value.year}'
+    : '${_englishMonths[value.month - 1]} ${value.day}, ${value.year}';
+
+String _timeLabel(TimeOfDay time, [bool arabic = false]) {
   final hour = time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod;
   final minute = time.minute.toString().padLeft(2, '0');
-  return '$hour:$minute ${time.period == DayPeriod.am ? 'AM' : 'PM'}';
+  final bool am = time.period == DayPeriod.am;
+  final String period = arabic ? (am ? 'ص' : 'م') : (am ? 'AM' : 'PM');
+  return '$hour:$minute $period';
+}
+
+DateTime _defaultReservationDate(DateTime now) {
+  final DateTime today = DateUtils.dateOnly(now);
+  final DateTime tonight = today.add(const Duration(hours: 19));
+  return tonight.isBefore(now.add(const Duration(minutes: 30)))
+      ? today.add(const Duration(days: 1))
+      : today;
 }

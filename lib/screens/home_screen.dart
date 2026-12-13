@@ -1,38 +1,27 @@
-import 'dart:ui' show ImageFilter;
-
-import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/category_model.dart';
+import '../l10n/app_localizations.dart';
 import '../models/food_item_model.dart';
 import '../providers/cart_provider.dart';
 import '../providers/catalog_provider.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
 import '../utils/saudi_formatters.dart';
 import '../widgets/category_chip_list.dart';
 import '../widgets/chef_picks_section.dart';
 import '../widgets/dish_card_skeleton.dart';
 import '../widgets/loyalty_points_card.dart';
 import '../widgets/popular_item_card.dart';
-import '../widgets/food_item_options_sheet.dart';
+import '../widgets/section_header.dart';
+import 'restaurant_tab_shell.dart';
 
-/// Phase 1 deliverable: the Home Screen.
+/// Customer Home: greeting, search, reservation shortcut, Chef's Picks,
+/// a filterable menu list and the loyalty card.
 ///
-/// Layout order (top to bottom):
-/// 1. Header with restaurant branding and the main navigation actions
-/// 2. Chef's Picks from Sparita's live menu
-/// 3. Loyalty & Rewards dashboard card
-/// 4. Horizontal category scroll
-/// 5. Vertical "Popular Items" list
-///
-/// Built with a single CustomScrollView/Slivers so the whole screen
-/// scrolls as one unit (no nested-scroll jank), and every section is
-/// wrapped for responsiveness across phone sizes.
+/// Built as one CustomScrollView so the whole screen scrolls as a unit.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.showBottomNavigationBar = true});
-
-  final bool showBottomNavigationBar;
+  const HomeScreen({super.key});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -40,304 +29,257 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   String? _selectedCategoryId;
-  bool _showMenuSkeleton = true;
-
-  @override
-  void initState() {
-    super.initState();
-    Future<void>.delayed(const Duration(milliseconds: 650), () {
-      if (mounted) setState(() => _showMenuSkeleton = false);
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
-    final bool compactBar = MediaQuery.sizeOf(context).width < 420;
+    final l10n = context.l10n;
     final catalog = context.watch<CatalogProvider>();
-    final List<CategoryModel> categories = catalog.categories;
+    final cart = context.watch<CartProvider>();
     final List<FoodItemModel> allItems = catalog.items;
     final List<FoodItemModel> chefPicks = allItems
         .where((item) => item.isFeatured)
         .toList();
-    final List<FoodItemModel> popularItems = _selectedCategoryId == null
+    final List<FoodItemModel> menuItems = _selectedCategoryId == null
         ? allItems
         : allItems
               .where((item) => item.categoryId == _selectedCategoryId)
               .toList();
-    final cart = context.watch<CartProvider>();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        titleSpacing: 20,
+        titleSpacing: AppSpacing.page,
+        toolbarHeight: 64,
         title: Row(
           children: [
-            Image.asset(
-              'assets/logo.jpg',
-              height: 35,
-              fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) => const Icon(
-                Icons.restaurant_rounded,
-                color: AppColors.primary,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+              child: Image.asset(
+                'assets/logo.jpg',
+                height: 40,
+                width: 40,
+                fit: BoxFit.cover,
+                semanticLabel: l10n.text('Sparita Pasta'),
+                errorBuilder: (context, error, stackTrace) => const Icon(
+                  Icons.restaurant_rounded,
+                  color: AppColors.primary,
+                ),
               ),
             ),
-            if (!compactBar) ...[
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text('Sparita Pasta', overflow: TextOverflow.ellipsis),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    l10n.text('Sparita Pasta'),
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  Text(
+                    l10n.text('Fresh pasta & pizza in Hail'),
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
               ),
-            ],
+            ),
           ],
         ),
         actions: [
-          _CartButton(itemCount: cart.itemCount),
-          const SizedBox(width: 8),
-          IconButton.filledTonal(
-            onPressed: () => Navigator.of(context).pushNamed('/profile'),
-            tooltip: 'Restaurant profile and support',
-            style: IconButton.styleFrom(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-            ),
-            icon: const Icon(Icons.person_outline_rounded),
-          ),
-          const SizedBox(width: 8),
+          // Kept for quick demos; staff can also reach it from Profile.
           IconButton(
+            tooltip: l10n.isArabic ? 'دخول إدارة المطعم' : 'Restaurant admin',
+            color: AppColors.textMuted,
             onPressed: () => Navigator.of(context).pushNamed('/admin'),
-            tooltip: 'Restaurant admin',
-            style: IconButton.styleFrom(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-            ),
             icon: const Icon(Icons.admin_panel_settings_outlined),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: AppSpacing.xs),
+          CartIconButton(itemCount: cart.itemCount),
+          const SizedBox(width: AppSpacing.lg),
         ],
       ),
-      body: SafeArea(
-        child: CustomScrollView(
-          slivers: [
-            if (catalog.loadError != null)
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppSpacing.maxContentWidth,
+          ),
+          child: CustomScrollView(
+            slivers: [
+              if (catalog.loadError != null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                    child: MaterialBanner(
+                      content: Text(
+                        l10n.text(
+                          'Could not load the live menu; showing demo items.',
+                        ),
+                      ),
+                      leading: const Icon(Icons.cloud_off_outlined),
+                      actions: [
+                        TextButton(
+                          onPressed: catalog.load,
+                          child: Text(l10n.text('Retry')),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                  child: MaterialBanner(
-                    content: const Text(
-                      'Could not load the live menu; showing demo items.',
-                    ),
-                    leading: const Icon(Icons.cloud_off_outlined),
-                    actions: [
-                      TextButton(
-                        onPressed: catalog.load,
-                        child: const Text('Retry'),
-                      ),
-                    ],
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.page,
+                    AppSpacing.sm,
+                    AppSpacing.page,
+                    AppSpacing.lg,
+                  ),
+                  child: Text(
+                    l10n.text('What are you craving today?'),
+                    style: Theme.of(context).textTheme.headlineSmall,
                   ),
                 ),
               ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-                child: Text(
-                  'What are you craving today?',
-                  style: Theme.of(context).textTheme.headlineSmall,
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.page,
+                  ),
+                  child: _SearchShortcut(
+                    onTap: () =>
+                        openTabOrRoute(context, AppTab.menu, '/search'),
+                  ),
                 ),
               ),
-            ),
-
-            // ---------- Search bar ----------
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _SearchField(
-                  onTap: () => Navigator.of(context).pushNamed('/search'),
+              const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.md)),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.page,
+                  ),
+                  child: _ReservationShortcut(
+                    onTap: () =>
+                        openTabOrRoute(context, AppTab.reserve, '/reservation'),
+                  ),
                 ),
               ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 24)),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _ReservationShortcut(
-                  onTap: () => Navigator.of(context).pushNamed('/reservation'),
+              const SliverToBoxAdapter(
+                child: SizedBox(height: AppSpacing.section),
+              ),
+              SliverToBoxAdapter(
+                child: ChefPicksSection(
+                  featuredItems: chefPicks,
+                  onViewAll: () =>
+                      openTabOrRoute(context, AppTab.menu, '/search'),
                 ),
               ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 24)),
-
-            // ---------- Categories ----------
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _SectionHeader(
-                  title: 'Categories',
-                  onSeeAll: () => setState(() => _selectedCategoryId = null),
+              const SliverToBoxAdapter(
+                child: SizedBox(height: AppSpacing.section),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.page,
+                  ),
+                  child: SectionHeader(title: l10n.text('Menu')),
                 ),
               ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 12)),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+              const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.sm)),
+              SliverToBoxAdapter(
                 child: CategoryChipList(
-                  categories: categories,
+                  categories: catalog.categories,
                   selectedCategoryId: _selectedCategoryId,
-                  onCategorySelected: (category) {
-                    HapticFeedback.lightImpact();
-                    setState(() => _selectedCategoryId = category.id);
-                  },
+                  onSelected: (id) => setState(() => _selectedCategoryId = id),
                 ),
               ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 26)),
-
-            // Featured dishes follow search and category controls so the
-            // full menu is quick to reach on first visit.
-            SliverToBoxAdapter(
-              child: ChefPicksSection(
-                featuredItems: chefPicks,
-                onViewAll: () => Navigator.of(context).pushNamed('/search'),
+              const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.page,
+                ),
+                sliver: catalog.isLoading
+                    ? SliverList.separated(
+                        itemCount: 4,
+                        separatorBuilder: (_, __) =>
+                            const SizedBox(height: AppSpacing.md),
+                        itemBuilder: (_, __) => const DishCardSkeleton(),
+                      )
+                    : menuItems.isEmpty
+                    ? SliverToBoxAdapter(
+                        child: StatusMessage(
+                          icon: Icons.no_meals_outlined,
+                          title: l10n.text('Nothing here yet'),
+                          message: l10n.text(
+                            'No menu items in this category yet.',
+                          ),
+                          actionLabel: l10n.text('Show all dishes'),
+                          onAction: () =>
+                              setState(() => _selectedCategoryId = null),
+                        ),
+                      )
+                    : SliverList.separated(
+                        itemCount: menuItems.length,
+                        separatorBuilder: (_, __) =>
+                            const SizedBox(height: AppSpacing.md),
+                        itemBuilder: (context, index) =>
+                            PopularItemCard(item: menuItems[index]),
+                      ),
               ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 26)),
-
-            // ---------- Popular items ----------
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _SectionHeader(
-                  title: 'Menu',
-                  onSeeAll: () => setState(() => _selectedCategoryId = null),
+              const SliverToBoxAdapter(
+                child: SizedBox(height: AppSpacing.section),
+              ),
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: AppSpacing.page),
+                  child: LoyaltyPointsCard(),
                 ),
               ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 16)),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              sliver: catalog.isLoading || _showMenuSkeleton
-                  ? SliverList.separated(
-                      itemCount: 4,
-                      separatorBuilder: (_, __) => const SizedBox(height: 16),
-                      itemBuilder: (_, __) => const DishCardSkeleton(),
-                    )
-                  : SliverList.separated(
-                      itemCount: popularItems.isEmpty ? 1 : popularItems.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 16),
-                      itemBuilder: (context, index) {
-                        if (popularItems.isEmpty) {
-                          return const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 24),
-                            child: Text(
-                              'No menu items in this category yet.',
-                              style: TextStyle(color: Colors.grey),
-                              textAlign: TextAlign.center,
-                            ),
-                          );
-                        }
-                        final FoodItemModel item = popularItems[index];
-                        return PopularItemCard(
-                          item: item,
-                          englishOnly: true,
-                          onTap: () => showFoodItemOptionsSheet(context, item),
-                        );
-                      },
-                    ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 24)),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: LoyaltyPointsCard(),
-              ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 40)),
-          ],
+              const SliverToBoxAdapter(child: SizedBox(height: 40)),
+            ],
+          ),
         ),
       ),
-      bottomNavigationBar: widget.showBottomNavigationBar
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (cart.itemCount > 0)
-                  _ViewCartBar(itemCount: cart.itemCount, total: cart.total),
-                const _GlassBottomNavigationBar(),
-              ],
-            )
-          : cart.itemCount > 0
-          ? _ViewCartBar(itemCount: cart.itemCount, total: cart.total)
+      bottomNavigationBar: cart.itemCount > 0
+          ? ViewCartBar(itemCount: cart.itemCount, total: cart.total)
           : null,
     );
   }
 }
 
-/// Reusable "Section Title" + "See all" row used above each list.
-class _SectionHeader extends StatelessWidget {
-  final String title;
-  final VoidCallback onSeeAll;
-
-  const _SectionHeader({required this.title, required this.onSeeAll});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(title, style: Theme.of(context).textTheme.titleLarge),
-        TextButton(
-          onPressed: onSeeAll,
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          child: Text(
-            'See all',
-            style: TextStyle(
-              color: AppColors.primary,
-              fontWeight: FontWeight.w600,
-              fontSize: 13,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Search shortcut that opens the searchable menu.
-class _SearchField extends StatelessWidget {
+/// Search shortcut that opens the Menu tab.
+class _SearchShortcut extends StatelessWidget {
   final VoidCallback onTap;
-  const _SearchField({required this.onTap});
+  const _SearchShortcut({required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.cardSurface,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppColors.subtle.withOpacity(0.35)),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.search_rounded, color: AppColors.subtle),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Search dishes, categories...',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(color: AppColors.subtle),
+    return Semantics(
+      button: true,
+      label: context.l10n.text('Search dishes, categories...'),
+      excludeSemantics: true,
+      child: Material(
+        color: AppColors.cardSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          side: const BorderSide(color: AppColors.outline),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+            child: Row(
+              children: [
+                const Icon(Icons.search_rounded, color: AppColors.textMuted),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    context.l10n.text('Search dishes, categories...'),
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -352,52 +294,64 @@ class _ReservationShortcut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return Material(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+      ),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(14),
+      child: Ink(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: [AppColors.secondary, AppColors.primary],
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                  ),
+                  child: const Icon(
+                    Icons.event_available_rounded,
+                    color: Colors.white,
+                  ),
                 ),
-                child: const Icon(
-                  Icons.event_available_rounded,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Reserve a table',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
-                      'Choose a time and guest count',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.secondary,
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        context.l10n.text('Reserve a table'),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 2),
+                      Text(
+                        context.l10n.text('Choose a time and guest count'),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Colors.white.withValues(alpha: 0.85),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const Icon(
-                Icons.arrow_forward_ios_rounded,
-                size: 16,
-                color: AppColors.secondary,
-              ),
-            ],
+                const Icon(Icons.arrow_forward_rounded, color: Colors.white),
+              ],
+            ),
           ),
         ),
       ),
@@ -405,152 +359,97 @@ class _ReservationShortcut extends StatelessWidget {
   }
 }
 
-class _CartButton extends StatelessWidget {
+/// Bag icon with a count badge that opens the cart.
+class CartIconButton extends StatelessWidget {
   final int itemCount;
 
-  const _CartButton({required this.itemCount});
+  const CartIconButton({super.key, required this.itemCount});
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Material(
-          color: AppColors.cardSurface,
-          borderRadius: BorderRadius.circular(20),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(20),
-            onTap: () => Navigator.of(context).pushNamed('/cart'),
-            child: Container(
-              padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.subtle.withOpacity(0.35)),
-              ),
-              child: const Icon(
-                Icons.shopping_bag_outlined,
-                color: AppColors.secondary,
-                size: 22,
-              ),
-            ),
-          ),
+    return IconButton.outlined(
+      tooltip: context.l10n.text('Your Cart'),
+      onPressed: () => _openCart(context),
+      style: IconButton.styleFrom(
+        side: const BorderSide(color: AppColors.outline),
+        backgroundColor: AppColors.cardSurface,
+      ),
+      icon: Badge(
+        isLabelVisible: itemCount > 0,
+        backgroundColor: AppColors.primary,
+        label: Text('$itemCount'),
+        child: const Icon(
+          Icons.shopping_bag_outlined,
+          color: AppColors.secondary,
         ),
-        if (itemCount > 0)
-          Positioned(
-            right: -2,
-            top: -4,
-            child: Container(
-              constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              decoration: const BoxDecoration(
-                color: AppColors.primary,
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                '$itemCount',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-      ],
+      ),
     );
   }
 }
 
-class _ViewCartBar extends StatelessWidget {
-  const _ViewCartBar({required this.itemCount, required this.total});
+/// Sticky bar shown while the cart has items.
+class ViewCartBar extends StatelessWidget {
+  const ViewCartBar({super.key, required this.itemCount, required this.total});
 
   final int itemCount;
   final double total;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.7),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.white.withOpacity(0.8)),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primary.withOpacity(0.16),
-                  blurRadius: 24,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(20),
-                onTap: () => Navigator.of(context).pushNamed('/cart'),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 14,
+    final l10n = context.l10n;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: Material(
+          color: AppColors.primary,
+          elevation: 6,
+          shadowColor: AppColors.primary.withValues(alpha: 0.4),
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+            onTap: () => _openCart(context),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      '$itemCount',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Icon(
-                          Icons.shopping_bag_outlined,
-                          color: Colors.white,
-                        ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Text(
+                      l10n.text('View Cart'),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'View Cart',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 15,
-                              ),
-                            ),
-                            Text(
-                              '$itemCount ${itemCount == 1 ? 'item' : 'items'}',
-                              style: TextStyle(
-                                color: Colors.grey[600],
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        SaudiFormatters.formatSar(total),
-                        style: const TextStyle(
-                          color: AppColors.secondary,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Icon(
-                        Icons.arrow_forward_rounded,
-                        color: AppColors.primary,
-                      ),
-                    ],
+                    ),
                   ),
-                ),
+                  Text(
+                    SaudiFormatters.formatSar(total, arabic: l10n.isArabic),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -560,71 +459,7 @@ class _ViewCartBar extends StatelessWidget {
   }
 }
 
-class _GlassBottomNavigationBar extends StatelessWidget {
-  const _GlassBottomNavigationBar();
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Container(
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.7),
-            border: Border(
-              top: BorderSide(color: Colors.white.withOpacity(0.8)),
-            ),
-          ),
-          child: SafeArea(
-            top: false,
-            child: NavigationBar(
-              height: 80,
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              indicatorColor: AppColors.primary.withOpacity(0.12),
-              indicatorShape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              selectedIndex: 0,
-              onDestinationSelected: (index) {
-                HapticFeedback.lightImpact();
-                switch (index) {
-                  case 1:
-                    Navigator.of(context).pushNamed('/search');
-                  case 2:
-                    Navigator.of(context).pushNamed('/reservation');
-                  case 3:
-                    Navigator.of(context).pushNamed('/profile');
-                }
-              },
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home_rounded),
-                  label: 'Home',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.restaurant_menu_outlined),
-                  selectedIcon: Icon(Icons.restaurant_menu_rounded),
-                  label: 'Menu',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.event_outlined),
-                  selectedIcon: Icon(Icons.event_available_rounded),
-                  label: 'Reserve',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.person_outline_rounded),
-                  selectedIcon: Icon(Icons.person_rounded),
-                  label: 'Profile',
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+void _openCart(BuildContext context) {
+  ScaffoldMessenger.of(context).hideCurrentSnackBar();
+  Navigator.of(context).pushNamed('/cart');
 }

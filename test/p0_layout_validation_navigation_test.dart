@@ -127,8 +127,8 @@ void main() {
         expect(find.text('Demo Customer'), findsOneWidget);
         expect(find.text('0501234567'), findsOneWidget);
         expect(find.text('12 Demo Street, Demo District'), findsOneWidget);
-        expect(find.text('Restaurant branch'), findsOneWidget);
-        expect(find.text('Al-Nuqra Branch'), findsOneWidget);
+        expect(find.text(l10n.text('Restaurant branch')), findsOneWidget);
+        expect(find.text(l10n.text('Al-Nuqra Branch')), findsOneWidget);
         expect(
           find.text(
             SaudiFormatters.formatSar(
@@ -172,6 +172,17 @@ void main() {
       expect(find.byType(ProfileScreen), findsOneWidget);
       expect(find.text('Choose app language'), findsOneWidget);
 
+      await tester.scrollUntilVisible(
+        find.text('Restaurant admin'),
+        300,
+        scrollable: find
+            .descendant(
+              of: find.byType(ProfileScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Restaurant admin'));
       await tester.pumpAndSettle();
       expect(find.byType(AdminScreen), findsOneWidget);
@@ -199,8 +210,12 @@ void main() {
       Directionality.of(tester.element(find.byType(ReservationScreen))),
       TextDirection.rtl,
     );
-    expect(find.text('Make it a special occasion'), findsOneWidget);
-    expect(find.text('Confirm Reservation'), findsOneWidget);
+    const arabic = AppLocalizations(Locale('ar', 'SA'));
+    expect(
+      find.text(arabic.text('Make it a special occasion')),
+      findsOneWidget,
+    );
+    expect(find.text(arabic.text('Confirm Reservation')), findsOneWidget);
 
     await tester.tap(find.text('الملف الشخصي'));
     await tester.pumpAndSettle();
@@ -245,8 +260,8 @@ Widget _paymentApp({required Locale locale, required double textScale}) {
       locale: locale,
       textScale: textScale,
       home: const PaymentScreen(
-        order: const {'order_number': 'DEMO-1234567890', 'total_sar': 15.0},
-        items: const [],
+        order: {'order_number': 'DEMO-1234567890', 'total_sar': 15.0},
+        items: [],
       ),
     ),
   );
