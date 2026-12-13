@@ -33,15 +33,15 @@ class BranchProvider extends ChangeNotifier {
   }
 
   RestaurantBranch _branchFromRow(Map<String, dynamic> row) => RestaurantBranch(
-        id: row['id'].toString(),
-        nameKey: row['name_en']?.toString() ?? '',
-        nameArabic: row['name_ar']?.toString(),
-        addressKey: row['address_en']?.toString() ?? '',
-        addressArabic: row['address_ar']?.toString(),
-        phone: row['phone']?.toString() ?? '',
-        whatsappNumber: row['whatsapp_number']?.toString() ?? '',
-        mapQuery: row['map_query']?.toString() ?? '',
-        openingHoursEnglish: row['opening_hours_en']?.toString(),
-        openingHoursArabic: row['opening_hours_ar']?.toString(),
-      );
+    id: row['id'].toString(),
+    nameKey: row['name_en']?.toString() ?? '',
+    nameArabic: row['name_ar']?.toString(),
+    addressKey: row['address_en']?.toString() ?? '',
+    addressArabic: row['address_ar']?.toString(),
+    phone: row['phone']?.toString() ?? '',
+    whatsappNumber: row['whatsapp_number']?.toString() ?? '',
+    mapQuery: row['map_query']?.toString() ?? '',
+    openingHoursEnglish: row['opening_hours_en']?.toString(),
+    openingHoursArabic: row['opening_hours_ar']?.toString(),
+  );
 }

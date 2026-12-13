@@ -17,6 +17,10 @@ class AppLocalizations {
   String addedToCart(String itemName) =>
       isArabic ? 'تمت إضافة $itemName إلى السلة' : '$itemName added to cart';
 
+  String guestCount(int guests) => isArabic
+      ? (guests == 1 ? 'ضيف واحد' : '$guests ضيوف')
+      : (guests == 1 ? '1 guest' : '$guests guests');
+
   String pointsToBeEarned(int points) => isArabic
       ? 'النقاط التي ستكسبها: $points'
       : 'Points to be earned: $points';
@@ -78,6 +82,70 @@ class AppLocalizations {
       _AppLocalizationsDelegate();
 
   static const Map<String, String> _arabic = {
+    // Added with the UI/UX pass.
+    'Add note': 'إضافة ملاحظة',
+    'Add one guest': 'إضافة ضيف',
+    'Add something delicious from the menu and it will appear here.':
+        'أضف طبقًا لذيذًا من القائمة وسيظهر هنا.',
+    'Add to cart': 'أضف إلى السلة',
+    'All': 'الكل',
+    'All dishes': 'كل الأطباق',
+    'Choose a date, time, and the space that suits your group.':
+        'اختر التاريخ والوقت والمكان المناسب لمجموعتك.',
+    'Choose a reservation time': 'اختر وقت الحجز',
+    'Choose a time and guest count': 'اختر الوقت وعدد الضيوف',
+    'Clear filters': 'مسح عوامل التصفية',
+    'Clear search': 'مسح البحث',
+    'Continue': 'متابعة',
+    'Could not load the live menu; showing demo items.':
+        'تعذر تحميل القائمة المباشرة، نعرض أطباقًا تجريبية.',
+    'Date': 'التاريخ',
+    'Date and time': 'التاريخ والوقت',
+    'Decrease quantity': 'تقليل الكمية',
+    'Delivery fees and promo codes are added at checkout.':
+        'تُضاف رسوم التوصيل وأكواد الخصم عند إتمام الطلب.',
+    'Demo booking: your request is saved in this app session and can be reviewed by the admin.':
+        'حجز تجريبي: يُحفظ طلبك في هذه الجلسة ويمكن للإدارة مراجعته.',
+    'Edit': 'تعديل',
+    'FLASH': 'عرض سريع',
+    'Family Section': 'قسم العائلات',
+    'Family Section (Privacy)': 'قسم العائلات (خصوصية)',
+    'Flash Deals & Offers': 'العروض السريعة',
+    'Fresh pasta & pizza in Hail': 'باستا وبيتزا طازجة في حائل',
+    'Increase quantity': 'زيادة الكمية',
+    'Make it a special occasion': 'اجعلها مناسبة مميزة',
+    'No dishes found': 'لا توجد أطباق مطابقة',
+    'No menu items in this category yet.': 'لا توجد أطباق في هذا التصنيف بعد.',
+    'Nothing here yet': 'لا شيء هنا بعد',
+    'Number of guests': 'عدد الضيوف',
+    'Pay when you receive your order': 'ادفع عند استلام طلبك',
+    'Please check the highlighted fields.': 'يرجى مراجعة الحقول المحددة.',
+    'Remove one guest': 'إزالة ضيف',
+    'Request a family section for added privacy.':
+        'اطلب قسم العائلات لمزيد من الخصوصية.',
+    'Reservation saved': 'تم حفظ الحجز',
+    'Reserve a Table': 'احجز طاولة',
+    'Reserve a table': 'احجز طاولة',
+    'Results': 'النتائج',
+    'Retry': 'إعادة المحاولة',
+    'Rewards and promo code': 'المكافآت وكود الخصم',
+    'Select up to 12 guests': 'حتى 12 ضيفًا',
+    'Show all dishes': 'عرض كل الأطباق',
+    'That time has already passed. Choose a later time.':
+        'هذا الوقت قد مضى. اختر وقتًا لاحقًا.',
+    'This demo reservation is available in Admin > Reservations for this session.':
+        'هذا الحجز التجريبي متاح في الإدارة > الحجوزات خلال هذه الجلسة.',
+    'Time': 'الوقت',
+    'Try another word or category.': 'جرّب كلمة أو تصنيفًا آخر.',
+    'Undo': 'تراجع',
+    'View Cart': 'عرض السلة',
+    'Your party': 'مجموعتك',
+    'Enter at least 2 letters.': 'أدخل حرفين على الأقل.',
+    'Enter a Saudi mobile number like 05XXXXXXXX.':
+        'أدخل رقم جوال سعودي مثل 05XXXXXXXX.',
+    'Saving reservation…': 'جارٍ حفظ الحجز…',
+    'Confirm Reservation': 'تأكيد الحجز',
+
     'Restaurant Ordering App': 'تطبيق طلب الطعام',
     'Home': 'الرئيسية',
     'Menu': 'القائمة',

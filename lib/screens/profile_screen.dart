@@ -19,204 +19,211 @@ class ProfileScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(context.l10n.text('Restaurant Profile'))),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-        children: [
-          const _RestaurantHero(),
-          const SizedBox(height: 24),
-          _SectionHeading(
-            title: context.l10n.text('Language'),
-            icon: Icons.language_rounded,
-          ),
-          const SizedBox(height: 10),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(context.l10n.text('Choose app language')),
-                  const SizedBox(height: 12),
-                  SegmentedButton<String>(
-                    segments: [
-                      ButtonSegment<String>(
-                        value: 'en',
-                        label: Text(context.l10n.text('English')),
-                      ),
-                      ButtonSegment<String>(
-                        value: 'ar',
-                        label: Text(context.l10n.text('Arabic')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            children: [
+              const _RestaurantHero(),
+              const SizedBox(height: 24),
+              _SectionHeading(
+                title: context.l10n.text('Language'),
+                icon: Icons.language_rounded,
+              ),
+              const SizedBox(height: 10),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(context.l10n.text('Choose app language')),
+                      const SizedBox(height: 12),
+                      SegmentedButton<String>(
+                        segments: [
+                          ButtonSegment<String>(
+                            value: 'en',
+                            label: Text(context.l10n.text('English')),
+                          ),
+                          ButtonSegment<String>(
+                            value: 'ar',
+                            label: Text(context.l10n.text('Arabic')),
+                          ),
+                        ],
+                        selected: {languageCode},
+                        onSelectionChanged: (selection) => context
+                            .read<LanguageProvider>()
+                            .setLanguageCode(selection.first),
                       ),
                     ],
-                    selected: {languageCode},
-                    onSelectionChanged: (selection) => context
-                        .read<LanguageProvider>()
-                        .setLanguageCode(selection.first),
                   ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          _SectionHeading(
-            title: context.l10n.isArabic ? 'للموظفين' : 'Staff access',
-            icon: Icons.admin_panel_settings_rounded,
-          ),
-          const SizedBox(height: 10),
-          Card(
-            child: ListTile(
-              leading: const CircleAvatar(
-                backgroundColor: Color(0x1AC73424),
-                child: Icon(
-                  Icons.lock_outline_rounded,
-                  color: AppColors.primary,
                 ),
               ),
-              title: Text(
-                context.l10n.isArabic
-                    ? 'دخول إدارة المطعم'
-                    : 'Restaurant admin',
+              const SizedBox(height: 24),
+              _SectionHeading(
+                title: context.l10n.text('About the Restaurant'),
+                icon: Icons.restaurant_rounded,
               ),
-              subtitle: Text(
-                context.l10n.isArabic
-                    ? 'إدارة الطلبات والقائمة والفروع'
-                    : 'Manage orders, menu, and branches',
-              ),
-              trailing: Icon(
-                context.l10n.isArabic
-                    ? Icons.chevron_left_rounded
-                    : Icons.chevron_right_rounded,
-              ),
-              onTap: () => Navigator.of(context).pushNamed('/admin'),
-            ),
-          ),
-          const SizedBox(height: 24),
-          _SectionHeading(
-            title: context.l10n.text('About the Restaurant'),
-            icon: Icons.restaurant_rounded,
-          ),
-          const SizedBox(height: 10),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Text(
-                context.l10n.text(
-                  'Authentic Italian pasta with the warmth of Saudi hospitality. '
-                  'Hail, since 2020.',
-                ),
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyLarge?.copyWith(height: 1.55),
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          _SectionHeading(
-            title: context.l10n.text('Branches & Locations'),
-            icon: Icons.location_on_rounded,
-          ),
-          const SizedBox(height: 10),
-          ...branches.expand(
-            (branch) => [
-              _BranchCard(branch: branch),
               const SizedBox(height: 10),
-            ],
-          ),
-          const SizedBox(height: 14),
-          _SectionHeading(
-            title: context.l10n.text('Follow Us'),
-            icon: Icons.share_rounded,
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 10,
-            children: [
-              OutlinedButton.icon(
-                onPressed: () => openExternalLink(
-                  context,
-                  Uri.https('instagram.com', '/sparita_pasta/'),
-                ),
-                icon: const FaIcon(FontAwesomeIcons.instagram),
-                label: Text(context.l10n.text('Instagram')),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => openExternalLink(
-                  context,
-                  Uri.https('snapchat.com', '/t/yRqUpvRM'),
-                ),
-                icon: const FaIcon(FontAwesomeIcons.snapchat),
-                label: Text(context.l10n.text('Snapchat')),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          Card(
-            color: AppColors.secondary,
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    context.l10n.text('Contact the restaurant'),
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleLarge?.copyWith(color: Colors.white),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Text(
                     context.l10n.text(
-                      'Call or message the Al-Nuqra branch for help.',
+                      'Authentic Italian pasta with the warmth of Saudi hospitality. '
+                      'Hail, since 2020.',
                     ),
                     style: Theme.of(
                       context,
-                    ).textTheme.bodyMedium?.copyWith(color: Colors.white70),
+                    ).textTheme.bodyLarge?.copyWith(height: 1.55),
                   ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: branches.isEmpty
-                              ? null
-                              : () => openExternalLink(
-                                  context,
-                                  branches.first.phoneUri,
-                                ),
-                          icon: const Icon(Icons.phone_rounded),
-                          label: Text(context.l10n.text('Call Al-Nuqra')),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: AppColors.secondary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: branches.isEmpty
-                              ? null
-                              : () => openExternalLink(
-                                  context,
-                                  branches.first.whatsappUri(
-                                    arabic: context.l10n.isArabic,
-                                  ),
-                                ),
-                          icon: const Icon(Icons.chat_rounded),
-                          label: Text(context.l10n.text('WhatsApp Al-Nuqra')),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            side: const BorderSide(color: Colors.white70),
-                          ),
-                        ),
-                      ),
-                    ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              _SectionHeading(
+                title: context.l10n.text('Branches & Locations'),
+                icon: Icons.location_on_rounded,
+              ),
+              const SizedBox(height: 10),
+              ...branches.expand(
+                (branch) => [
+                  _BranchCard(branch: branch),
+                  const SizedBox(height: 10),
+                ],
+              ),
+              const SizedBox(height: 14),
+              _SectionHeading(
+                title: context.l10n.text('Follow Us'),
+                icon: Icons.share_rounded,
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 10,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () => openExternalLink(
+                      context,
+                      Uri.https('instagram.com', '/sparita_pasta/'),
+                    ),
+                    icon: const FaIcon(FontAwesomeIcons.instagram),
+                    label: Text(context.l10n.text('Instagram')),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => openExternalLink(
+                      context,
+                      Uri.https('snapchat.com', '/t/yRqUpvRM'),
+                    ),
+                    icon: const FaIcon(FontAwesomeIcons.snapchat),
+                    label: Text(context.l10n.text('Snapchat')),
                   ),
                 ],
               ),
-            ),
+              const SizedBox(height: 24),
+              Card(
+                color: AppColors.secondary,
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        context.l10n.text('Contact the restaurant'),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.titleLarge?.copyWith(color: Colors.white),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        context.l10n.text(
+                          'Call or message the Al-Nuqra branch for help.',
+                        ),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodyMedium?.copyWith(color: Colors.white70),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: branches.isEmpty
+                                  ? null
+                                  : () => openExternalLink(
+                                      context,
+                                      branches.first.phoneUri,
+                                    ),
+                              icon: const Icon(Icons.phone_rounded),
+                              label: Text(context.l10n.text('Call Al-Nuqra')),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: AppColors.secondary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: branches.isEmpty
+                                  ? null
+                                  : () => openExternalLink(
+                                      context,
+                                      branches.first.whatsappUri(
+                                        arabic: context.l10n.isArabic,
+                                      ),
+                                    ),
+                              icon: const Icon(Icons.chat_rounded),
+                              label: Text(
+                                context.l10n.text('WhatsApp Al-Nuqra'),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                side: const BorderSide(color: Colors.white70),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+              _SectionHeading(
+                title: context.l10n.isArabic ? 'للموظفين' : 'Staff access',
+                icon: Icons.admin_panel_settings_rounded,
+              ),
+              const SizedBox(height: 10),
+              Card(
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0x1AC73424),
+                    child: Icon(
+                      Icons.lock_outline_rounded,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  title: Text(
+                    context.l10n.isArabic
+                        ? 'دخول إدارة المطعم'
+                        : 'Restaurant admin',
+                  ),
+                  subtitle: Text(
+                    context.l10n.isArabic
+                        ? 'إدارة الطلبات والقائمة والفروع'
+                        : 'Manage orders, menu, and branches',
+                  ),
+                  trailing: Icon(
+                    context.l10n.isArabic
+                        ? Icons.chevron_left_rounded
+                        : Icons.chevron_right_rounded,
+                  ),
+                  onTap: () => Navigator.of(context).pushNamed('/admin'),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -296,7 +303,9 @@ class _SectionHeading extends StatelessWidget {
       children: [
         Icon(icon, color: AppColors.primary, size: 22),
         const SizedBox(width: 8),
-        Text(title, style: Theme.of(context).textTheme.titleLarge),
+        Expanded(
+          child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+        ),
       ],
     );
   }

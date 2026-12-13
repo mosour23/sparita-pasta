@@ -25,10 +25,8 @@ class _DishCardSkeletonState extends State<DishCardSkeleton>
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: _controller,
-      builder: (context, child) => Opacity(
-        opacity: 0.55 + (_controller.value * 0.35),
-        child: child,
-      ),
+      builder: (context, child) =>
+          Opacity(opacity: 0.55 + (_controller.value * 0.35), child: child),
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -36,7 +34,7 @@ class _DishCardSkeletonState extends State<DishCardSkeleton>
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 30,
               offset: const Offset(0, 10),
             ),

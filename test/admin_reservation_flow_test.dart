@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:restaurant_ordering_app/data/admin_repository.dart';
 import 'package:restaurant_ordering_app/main.dart';
+import 'package:restaurant_ordering_app/models/reservation.dart';
 import 'package:restaurant_ordering_app/screens/home_screen.dart';
 import 'package:restaurant_ordering_app/screens/reservation_screen.dart';
 
@@ -36,12 +37,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Reservation saved'), findsOneWidget);
-    final saved = (await AdminRepository.demo().reservations()).first;
+    final saved = Reservation.fromMap(
+      (await AdminRepository.demo().reservations()).first,
+    );
     expect(saved.guests, 2);
     expect(saved.isFamilySection, isTrue);
-    expect(saved.status, 'Pending');
+    expect(saved.status, 'pending');
 
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     Navigator.of(homeContext).pop();
     await tester.pumpAndSettle();
@@ -51,19 +54,24 @@ void main() {
     await tester.tap(find.text('Reservations'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Family Section'), findsOneWidget);
+    expect(find.text('Family Section · Privacy'), findsOneWidget);
     expect(find.textContaining('2 guests'), findsOneWidget);
-    expect(find.text('Pending'), findsOneWidget);
+    // The status shows as a badge and inside the status dropdown.
+    final statusDropdown = find.descendant(
+      of: find.byType(DropdownButton<String>),
+      matching: find.text('Pending'),
+    );
+    expect(statusDropdown, findsOneWidget);
 
-    await tester.tap(find.text('Pending'));
+    await tester.tap(statusDropdown);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Confirmed').last);
     await tester.pumpAndSettle();
 
-    final updated = (await AdminRepository.demo().reservations()).firstWhere(
-      (reservation) => reservation.id == saved.id,
-    );
-    expect(updated.status, 'Confirmed');
+    final updated = (await AdminRepository.demo().reservations())
+        .map(Reservation.fromMap)
+        .firstWhere((reservation) => reservation.id == saved.id);
+    expect(updated.status, 'confirmed');
 
     final reservationCard = find
         .ancestor(
@@ -77,7 +85,7 @@ void main() {
     );
     expect(
       tester.widget<DropdownButton<String>>(reservationStatus).value,
-      'Confirmed',
+      'confirmed',
     );
   });
 }

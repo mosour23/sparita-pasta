@@ -15,10 +15,7 @@ import '../theme/app_colors.dart';
 class LoyaltyPointsCard extends StatelessWidget {
   final VoidCallback? onTapCard;
 
-  const LoyaltyPointsCard({
-    super.key,
-    this.onTapCard,
-  });
+  const LoyaltyPointsCard({super.key, this.onTapCard});
 
   @override
   Widget build(BuildContext context) {
@@ -31,8 +28,10 @@ class LoyaltyPointsCard extends StatelessWidget {
     final int nextTarget = currentPoints < pointsForFreeDelivery
         ? pointsForFreeDelivery
         : pointsForFreeMeal;
-    final double progressToNextReward =
-        (currentPoints / nextTarget).clamp(0.0, 1.0);
+    final double progressToNextReward = (currentPoints / nextTarget).clamp(
+      0.0,
+      1.0,
+    );
 
     return Material(
       color: Colors.transparent,
@@ -51,7 +50,7 @@ class LoyaltyPointsCard extends StatelessWidget {
             ),
             boxShadow: [
               BoxShadow(
-                color: AppColors.secondary.withOpacity(0.30),
+                color: AppColors.secondary.withValues(alpha: 0.30),
                 blurRadius: 18,
                 offset: const Offset(0, 10),
               ),
@@ -66,13 +65,15 @@ class LoyaltyPointsCard extends StatelessWidget {
                   Text(
                     context.l10n.text('Your Rewards'),
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: Colors.white70,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      color: Colors.white70,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(20),
@@ -106,7 +107,7 @@ class LoyaltyPointsCard extends StatelessWidget {
                   const SizedBox(width: 6),
                   Text(
                     context.l10n.text('points'),
-                    style: TextStyle(color: Colors.white70, fontSize: 14),
+                    style: const TextStyle(color: Colors.white70, fontSize: 14),
                   ),
                 ],
               ),
@@ -116,9 +117,10 @@ class LoyaltyPointsCard extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: progressToNextReward,
                   minHeight: 8,
-                  backgroundColor: Colors.white.withOpacity(0.15),
-                  valueColor:
-                      const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                  backgroundColor: Colors.white.withValues(alpha: 0.15),
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    AppColors.primary,
+                  ),
                 ),
               ),
               const SizedBox(height: 6),
@@ -185,10 +187,9 @@ class LoyaltyPointsCard extends StatelessWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(context.l10n.loyaltyActionMessage(
-            rewardName,
-            redeemed: redeemed,
-          )),
+          content: Text(
+            context.l10n.loyaltyActionMessage(rewardName, redeemed: redeemed),
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -215,7 +216,7 @@ class _RedeemChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: enabled ? AppColors.primary : Colors.white.withOpacity(0.08),
+      color: enabled ? AppColors.primary : Colors.white.withValues(alpha: 0.08),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),

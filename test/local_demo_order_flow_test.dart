@@ -24,8 +24,9 @@ void main() {
       Provider.of<CartProvider>(homeContext, listen: false).addItem(item);
       await tester.pump();
 
-      Navigator.of(tester.element(find.byType(HomeScreen)))
-          .pushNamed('/checkout');
+      Navigator.of(
+        tester.element(find.byType(HomeScreen)),
+      ).pushNamed('/checkout');
       await tester.pumpAndSettle();
 
       await tester.enterText(_textField('Full name'), 'Demo Customer');
@@ -39,7 +40,9 @@ void main() {
         scrollable: checkoutScrollable,
       );
       await tester.enterText(
-          _textField('Street and building'), '12 Demo Street');
+        _textField('Street and building'),
+        '12 Demo Street',
+      );
       tester.testTextInput.hide();
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
@@ -59,12 +62,7 @@ void main() {
       await tester.tap(placeOrderButton);
       await tester.pumpAndSettle();
 
-      expect(
-        find.text(
-          'This order is saved in this session and appears in Admin > Orders.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Order confirmed'), findsOneWidget);
       expect(find.textContaining('DEMO-'), findsOneWidget);
 
       await tester.tap(find.text('Back to Home'));
@@ -79,10 +77,7 @@ void main() {
       await tester.tap(find.textContaining('DEMO-'));
       await tester.pumpAndSettle();
       expect(find.textContaining(item.name), findsOneWidget);
-      expect(
-        find.textContaining('Address: 12 Demo Street'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Address: 12 Demo Street'), findsOneWidget);
       expect(find.textContaining('Area: Demo District'), findsOneWidget);
       expect(find.textContaining('Al-Nuqra Branch'), findsOneWidget);
 
@@ -95,9 +90,7 @@ void main() {
       expect(savedOrder['status'], 'preparing');
       expect(
         tester
-            .widget<DropdownButton<String>>(
-              find.byType(DropdownButton<String>),
-            )
+            .widget<DropdownButton<String>>(find.byType(DropdownButton<String>))
             .value,
         'preparing',
       );

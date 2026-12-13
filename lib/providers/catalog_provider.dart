@@ -41,8 +41,11 @@ class CatalogProvider extends ChangeNotifier {
           .map((row) => _categoryFromRow(Map<String, dynamic>.from(row as Map)))
           .toList();
       _items = (itemRows as List)
-          .map((row) =>
-              FoodItemModel.fromSupabase(Map<String, dynamic>.from(row as Map)))
+          .map(
+            (row) => FoodItemModel.fromSupabase(
+              Map<String, dynamic>.from(row as Map),
+            ),
+          )
           .toList();
       _isUsingDemoData = false;
       _loadError = null;

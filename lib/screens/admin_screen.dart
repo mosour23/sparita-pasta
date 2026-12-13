@@ -533,7 +533,9 @@ class _OrdersTabState extends State<_OrdersTab> {
     _future = widget.repository.orders();
   }
 
-  void _reload() => setState(() => _future = widget.repository.orders());
+  void _reload() => setState(() {
+    _future = widget.repository.orders();
+  });
 
   Future<void> _changeStatus(String id, String status) async {
     try {
@@ -555,8 +557,9 @@ class _OrdersTabState extends State<_OrdersTab> {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
-        if (snapshot.hasError)
+        if (snapshot.hasError) {
           return _ErrorPanel(error: snapshot.error!, onRetry: _reload);
+        }
         final orders = snapshot.data ?? [];
         if (orders.isEmpty) {
           final isDemo = widget.repository.isDemo;
@@ -590,16 +593,34 @@ class _OrdersTabState extends State<_OrdersTab> {
               return Card(
                 clipBehavior: Clip.antiAlias,
                 child: ExpansionTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.receipt_rounded),
+                  tilePadding: const EdgeInsetsDirectional.fromSTEB(
+                    16,
+                    8,
+                    8,
+                    8,
                   ),
-                  title: Text('${order['order_number'] ?? id.substring(0, 8)}'),
-                  subtitle: Text(
-                    '${order['customer_name'] ?? (ar ? 'عميل' : 'Customer')} · ${order['customer_phone'] ?? ''}\n${_dateLabel(order['created_at'])} · ${order['fulfillment_type'] ?? ''}',
+                  title: Text(
+                    '${order['order_number'] ?? id.substring(0, 8)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      '${order['customer_name'] ?? (ar ? 'عميل' : 'Customer')} · ${order['fulfillment_type'] ?? ''}\n${_dateLabel(order['created_at'])} · ${SaudiFormatters.formatSar((order['total_sar'] as num?)?.toDouble() ?? 0, arabic: ar)}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                   ),
                   trailing: DropdownButton<String>(
                     value: _statuses.contains(status) ? status : 'pending',
                     underline: const SizedBox.shrink(),
+                    isDense: true,
+                    borderRadius: BorderRadius.circular(16),
+                    icon: const Icon(Icons.expand_more_rounded, size: 18),
+                    selectedItemBuilder: (context) => _statuses
+                        .map((value) => _OrderStatusPill(status: value))
+                        .toList(),
                     items: _statuses
                         .map(
                           (value) => DropdownMenuItem(
@@ -609,8 +630,9 @@ class _OrdersTabState extends State<_OrdersTab> {
                         )
                         .toList(),
                     onChanged: (value) {
-                      if (value != null && value != status)
+                      if (value != null && value != status) {
                         _changeStatus(id, value);
+                      }
                     },
                   ),
                   children: [
@@ -645,7 +667,7 @@ class _OrdersTabState extends State<_OrdersTab> {
                               ListTile(
                                 dense: true,
                                 leading: const Icon(Icons.payments_outlined),
-                                title: const Text('Payment method'),
+                                title: const Text('Payment Method'),
                                 subtitle: Text(
                                   order['payment_method'] as String,
                                 ),
@@ -671,10 +693,13 @@ class _OrdersTabState extends State<_OrdersTab> {
                                       .trim(),
                                 ),
                                 trailing: Text(
-                                  SaudiFormatters.formatSarSigned(
-                                    (item['unit_price_sar'] as num?)
+                                  SaudiFormatters.formatSar(
+                                    (item['line_total_sar'] as num?)
                                             ?.toDouble() ??
-                                        0,
+                                        ((item['unit_price_sar'] as num?)
+                                                    ?.toDouble() ??
+                                                0) *
+                                            ((item['quantity'] as num?) ?? 1),
                                     arabic: ar,
                                   ),
                                 ),
@@ -689,9 +714,12 @@ class _OrdersTabState extends State<_OrdersTab> {
                                 ),
                               ),
                             ListTile(
-                              title: Text(ar ? 'الإجمالي' : 'Total'),
+                              title: Text(
+                                ar ? 'الإجمالي' : 'Total',
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
                               trailing: Text(
-                                SaudiFormatters.formatSarSigned(
+                                SaudiFormatters.formatSar(
                                   (order['total_sar'] as num?)?.toDouble() ?? 0,
                                   arabic: ar,
                                 ),
@@ -729,7 +757,9 @@ class _ReservationsTabState extends State<_ReservationsTab> {
     _future = widget.repository.reservations();
   }
 
-  void _reload() => setState(() => _future = widget.repository.reservations());
+  void _reload() => setState(() {
+    _future = widget.repository.reservations();
+  });
 
   Future<void> _setStatus(String id, String status) async {
     await widget.repository.setReservationStatus(id, status);
@@ -862,6 +892,37 @@ class _ReservationsTabState extends State<_ReservationsTab> {
 
 const _reservationStatuses = ['pending', 'confirmed', 'cancelled'];
 
+class _OrderStatusPill extends StatelessWidget {
+  const _OrderStatusPill({required this.status});
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color color = switch (status) {
+      'completed' || 'ready' => AppColors.success,
+      'cancelled' => Theme.of(context).colorScheme.error,
+      'confirmed' || 'preparing' => AppColors.primary,
+      _ => AppColors.warning,
+    };
+    return Container(
+      alignment: AlignmentDirectional.center,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Text(
+        _statusLabel(status),
+        style: TextStyle(
+          color: color,
+          fontWeight: FontWeight.w700,
+          fontSize: 12,
+        ),
+      ),
+    );
+  }
+}
+
 class _ReservationStatusBadge extends StatelessWidget {
   const _ReservationStatusBadge({required this.status});
   final String status;
@@ -989,11 +1050,12 @@ class _MenuTabState extends State<_MenuTab> {
         });
       }
     } catch (error) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _error = error;
           _loading = false;
         });
+      }
     }
   }
 
@@ -1406,7 +1468,8 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
                 maxLines: 2,
               ),
               DropdownButtonFormField<String>(
-                value: widget.categories.any((row) => row['id'] == _categoryId)
+                initialValue:
+                    widget.categories.any((row) => row['id'] == _categoryId)
                     ? _categoryId
                     : null,
                 decoration: InputDecoration(
@@ -1460,8 +1523,9 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
             final parsedPrice = double.tryParse(_price.text.trim());
             if (_nameEn.text.trim().isEmpty ||
                 parsedPrice == null ||
-                _categoryId == null)
+                _categoryId == null) {
               return;
+            }
             Navigator.pop(context, {
               'category_id': _categoryId,
               'name_en': _nameEn.text.trim(),
@@ -1519,10 +1583,9 @@ class _ItemOptionsDialogState extends State<_ItemOptionsDialog> {
       .optionGroups(widget.item['id'] as String);
 
   Future<void> _reload() async {
-    setState(
-      () =>
-          _future = widget.repository.optionGroups(widget.item['id'] as String),
-    );
+    setState(() {
+      _future = widget.repository.optionGroups(widget.item['id'] as String);
+    });
     await _future;
   }
 
@@ -1550,7 +1613,7 @@ class _ItemOptionsDialogState extends State<_ItemOptionsDialog> {
                 decoration: const InputDecoration(labelText: 'Name (Arabic)'),
               ),
               DropdownButtonFormField<String>(
-                value: selectionType,
+                initialValue: selectionType,
                 decoration: InputDecoration(
                   labelText: context.l10n.isArabic
                       ? 'نوع الاختيار'
@@ -1686,14 +1749,16 @@ class _ItemOptionsDialogState extends State<_ItemOptionsDialog> {
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.hasError) return Text(_friendlyError(snapshot.error!));
-            if (!snapshot.hasData)
+            if (!snapshot.hasData) {
               return const Center(child: CircularProgressIndicator());
-            if (snapshot.data!.isEmpty)
+            }
+            if (snapshot.data!.isEmpty) {
               return Text(
                 ar
                     ? 'لا توجد مجموعات خيارات بعد.'
                     : 'No option groups yet. Add pasta types, sauces, or extras.',
               );
+            }
             return ListView(
               shrinkWrap: true,
               children: [
@@ -1768,7 +1833,9 @@ class _BranchesTabState extends State<_BranchesTab> {
     _future = widget.repository.branches();
   }
 
-  void _reload() => setState(() => _future = widget.repository.branches());
+  void _reload() => setState(() {
+    _future = widget.repository.branches();
+  });
 
   Future<void> _edit(Map<String, dynamic> branch) async {
     final fields = <String, TextEditingController>{
@@ -1863,12 +1930,14 @@ class _BranchesTabState extends State<_BranchesTab> {
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _future,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting)
+        if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError)
+        }
+        if (snapshot.hasError) {
           return _ErrorPanel(error: snapshot.error!, onRetry: _reload);
+        }
         final branches = snapshot.data ?? [];
-        if (branches.isEmpty)
+        if (branches.isEmpty) {
           return _EmptyPanel(
             icon: Icons.storefront_outlined,
             title: ar ? 'لا توجد فروع' : 'No branches',
@@ -1877,6 +1946,7 @@ class _BranchesTabState extends State<_BranchesTab> {
                 : 'Add branches to the database first.',
             onRefresh: _reload,
           );
+        }
         return RefreshIndicator(
           onRefresh: () async => _reload(),
           child: ListView.builder(

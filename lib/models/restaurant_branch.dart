@@ -28,33 +28,27 @@ class RestaurantBranch {
 
   String localizedAddress(bool arabic) =>
       arabic && (addressArabic?.isNotEmpty ?? false)
-          ? addressArabic!
-          : addressKey;
+      ? addressArabic!
+      : addressKey;
 
   String localizedOpeningHours(bool arabic) =>
       (arabic ? openingHoursArabic : openingHoursEnglish) ??
       'Open daily, 2:00 PM - 3:00 AM';
 
-  Uri get phoneUri => Uri(
-        scheme: 'tel',
-        path: phone.replaceAll(RegExp(r'\s+'), ''),
-      );
+  Uri get phoneUri =>
+      Uri(scheme: 'tel', path: phone.replaceAll(RegExp(r'\s+'), ''));
 
-  Uri whatsappUri({required bool arabic}) => Uri.https(
-        'wa.me',
-        '/$whatsappNumber',
-        {
-          'text': arabic
-              ? 'مرحبًا، لدي استفسار بخصوص طلب.'
-              : 'Hello, I have a question about an order.',
-        },
-      );
+  Uri whatsappUri({required bool arabic}) =>
+      Uri.https('wa.me', '/$whatsappNumber', {
+        'text': arabic
+            ? 'مرحبًا، لدي استفسار بخصوص طلب.'
+            : 'Hello, I have a question about an order.',
+      });
 
-  Uri get mapUri => Uri.https(
-        'www.google.com',
-        '/maps/search/',
-        {'api': '1', 'query': mapQuery},
-      );
+  Uri get mapUri => Uri.https('www.google.com', '/maps/search/', {
+    'api': '1',
+    'query': mapQuery,
+  });
 }
 
 const restaurantBranches = <RestaurantBranch>[

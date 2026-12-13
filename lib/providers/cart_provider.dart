@@ -20,7 +20,9 @@ class CartItem {
   double get unitPrice =>
       item.price +
       selectedOptions.fold<double>(
-          0, (sum, optionId) => sum + item.optionPrice(optionId));
+        0,
+        (sum, optionId) => sum + item.optionPrice(optionId),
+      );
   double get total => unitPrice * quantity;
 }
 
