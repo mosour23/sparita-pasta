@@ -1,48 +1,295 @@
-# Supabase setup for the restaurant admin
+# Connecting the app to Supabase
 
-The Flutter client uses Supabase Auth and Postgres with row-level security. The app uses only a project URL and a **publishable** key. Never put a `service_role` or secret key in Flutter, a `--dart-define`, or a checked-in file.
+This guide connects the Sparita Pasta app to a real Supabase project, so that
+orders, reservations and loyalty points are saved and reach the restaurant.
+It takes about 30 minutes, and nothing in it requires writing code.
 
-## Set up the project
+Without Supabase the app runs in **demo mode**: a sample menu, orders and
+reservations kept on the phone, and 320 sample points. Demo mode keeps working
+after you finish this guide whenever the app is started without the two
+Supabase values from Part 6.
 
-1. Create a Supabase project owned by the restaurant owner. Keep its recovery email and billing access under the owner's control.
-2. In **Authentication → Sign In / Providers**, turn on **Allow anonymous sign-ins**. Customers are signed in this way so their orders, reservations and points stay linked to their phone.
-3. In Supabase **SQL Editor**, run these files in order:
-   1. [`migrations/20261007000000_admin_foundation.sql`](migrations/20261007000000_admin_foundation.sql)
-   2. [`migrations/20261214000000_customers_orders_reservations.sql`](migrations/20261214000000_customers_orders_reservations.sql)
-4. In **Authentication → Users**, create the owner's user account. Use the password reset flow if the owner forgets the password; do not store passwords in this app.
-5. In SQL Editor, replace the email below with the owner's login email and grant the first admin role:
+Supabase sometimes renames buttons and menus. If a name below doesn't match
+exactly, look for the closest one.
+
+## What you will need
+
+- A Supabase account owned by the restaurant (not by a developer). Keep the
+  account's email, password reset and billing under the owner's control.
+- The email address the owner will use to log in to the app's admin area.
+- The email addresses of any staff who should see orders.
+- A computer with Flutter installed, to run or build the app.
+
+## Keep these values safe
+
+Supabase shows several keys. The app needs only two values:
+
+| Value | Where to find it | Safe to put in the app? |
+|---|---|---|
+| **Project URL**, such as `https://abcd1234.supabase.co` | Project Settings → API Keys (or Data API) | Yes |
+| **Publishable key**, starting with `sb_publishable_` | Project Settings → API Keys | Yes. It is made for apps; the database rules decide what it can do. |
+| **Secret key** or **`service_role` key** | Project Settings → API Keys | **Never.** Don't put it in the app or a build command, don't commit it to GitHub, and don't paste it into chats. |
+
+Never commit either value to GitHub. They are passed in when the app is run
+or built (Part 6).
+
+---
+
+## Part 1: Create the project
+
+1. Sign in at supabase.com and choose **New project**.
+2. Give it a name, such as `sparita-pasta`.
+3. Set a strong **database password** and store it in a password manager. The
+   app doesn't use it, but you need it to recover or move the database.
+4. Choose a **region** close to Saudi Arabia, so the app responds quickly.
+5. Wait until the project has finished setting up (a minute or two).
+
+## Part 2: Turn on customer sign-in
+
+Customers never see a login screen. The app signs each phone in with an
+anonymous account, so their orders, reservations and points stay linked to
+that phone.
+
+1. Open **Authentication → Sign In / Providers**.
+2. Turn on **Allow anonymous sign-ins** and save.
+
+If this is off, the menu still loads, but customers can't place orders or
+reservations. They see "We could not reach the restaurant…".
+
+## Part 3: Create the database
+
+The two files in `supabase/migrations/` create all tables, security rules and
+the starting menu. They must be run **in this order**:
+
+| Order | File | What it creates |
+|---|---|---|
+| 1 | [`20261007000000_admin_foundation.sql`](migrations/20261007000000_admin_foundation.sql) | Branches, categories, the 36-dish menu, dish options, staff roles, orders |
+| 2 | [`20261214000000_customers_orders_reservations.sql`](migrations/20261214000000_customers_orders_reservations.sql) | Customer profiles, reservations, loyalty points, promo codes, the menu photo store, and the checked functions the app uses to place orders and reservations |
+
+For each file:
+
+1. Open the file on GitHub, choose **Raw**, then select all the text and copy it.
+2. In Supabase, open **SQL Editor** and start a **New query**.
+3. Paste the text and press **Run**.
+4. Wait for "Success". Notices such as "does not exist, skipping" are normal.
+
+Running a file a second time is safe; it doesn't create duplicates.
+
+**Check it worked.** Run this in a new query:
+
+```sql
+select
+  (select count(*) from public.menu_items) as dishes,
+  (select count(*) from public.branches) as branches,
+  (select count(*) from public.categories) as categories;
+```
+
+You should see `36` dishes, `2` branches and `5` categories.
+
+**Review the starting data with the owner.** The menu, prices, Arabic names,
+photos and branch details were copied from the demo app. Check them before
+going live. Admins can edit dishes and branches in the app's admin area once
+it is connected.
+
+## Part 4: Create the owner's admin account
+
+1. Open **Authentication → Users** and choose **Add user → Create new user**.
+2. Enter the owner's email and a strong password, tick **Auto Confirm User**,
+   and create the user.
+3. In **SQL Editor**, run the following. Replace `OWNER_EMAIL` with the email
+   from step 2 and keep the quotes:
 
    ```sql
    insert into public.user_roles (user_id, role)
    select id, 'admin' from auth.users where email = 'OWNER_EMAIL'
-   on conflict (user_id) do update set role = excluded.role;
+   on conflict (user_id) do update set role = excluded.role, branch_id = null;
    ```
 
-6. Copy the project URL and publishable key from **Project Settings → API Keys**. Run the app with:
+4. Check that it worked:
 
-   ```powershell
-   flutter run -d chrome --dart-define=SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+   ```sql
+   select u.email, r.role, r.branch_id
+   from public.user_roles r join auth.users u on u.id = r.user_id;
    ```
 
-   Replace `chrome` with an Android device id to run on a phone/emulator. The key is intended for client apps; database policies enforce what it can access.
+   The owner's email should be listed with the role `admin`. If it is
+   missing, the email in step 3 didn't match the user exactly, so check the
+   spelling and run step 3 again.
 
-## Staff roles
+Admins can see every branch's orders and reservations, edit the menu, dish
+options and branches, and change any status. Passwords are never stored in the
+app. If the owner forgets theirs, use Supabase's password reset.
 
-Create staff users in Supabase Auth, then assign a role from SQL Editor. A staff role can be limited to a branch:
+## Part 5: Add staff accounts (optional)
+
+Staff see and update orders and reservations for **their own branch only**.
+
+1. Create each staff user as in Part 4, steps 1–2.
+2. Run the following. Replace `STAFF_EMAIL`, and use the branch code `al_nuqra`
+   (Al-Nuqra) or `al_suwaifla` (Al-Suwaifla):
+
+   ```sql
+   insert into public.user_roles (user_id, role, branch_id)
+   select id, 'staff', 'al_nuqra' from auth.users where email = 'STAFF_EMAIL'
+   on conflict (user_id) do update
+   set role = excluded.role, branch_id = excluded.branch_id;
+   ```
+
+To remove someone's access:
 
 ```sql
-insert into public.user_roles (user_id, role, branch_id)
-select id, 'staff', 'al_nuqra' from auth.users where email = 'STAFF_EMAIL'
-on conflict (user_id) do update
-set role = excluded.role, branch_id = excluded.branch_id;
+delete from public.user_roles
+where user_id = (select id from auth.users where email = 'STAFF_EMAIL');
 ```
 
-Admins can edit menu items, options, and branches. Staff can view orders for their assigned branch and change order statuses. Role records cannot be written through the app. Use a strong unique password and Supabase's recovery process for account recovery.
+Roles can only be changed here, never from inside the app.
 
-## Current limits
+## Part 6: Run the app connected to Supabase
 
-- The database schema and protected admin UI are ready to configure, but they are not connected until the project values and migration are applied.
-- This migration seeds the categories, two branch records, and the app's current 36 demo menu items. Verify prices, translations, photos, allergens, and option prices with the restaurant owner before treating the data as authoritative.
-- Once Supabase is configured, customer browsing, item options, and branch/contact details load from the same active catalog that the admin edits. Without a project configuration, the app keeps using bundled demo data.
-- Customer checkout still creates a local demo order. This schema intentionally has no public order-insert policy, so the demo cannot create real orders or accept payments. A secure order-submission flow and payment-provider integration need to be added before launch.
-- Orders and customer contact details are visible only to provisioned staff for their branch and admins. Keep staff accounts restricted to the people who handle orders.
+From the project folder, replace the two values with your own (see "Keep
+these values safe" at the top) and run:
+
+```bash
+flutter run -d chrome --dart-define=SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+```
+
+To run on a connected Android phone or emulator, replace `chrome` with the
+device name shown by `flutter devices`.
+
+To build the website version for hosting:
+
+```bash
+flutter build web --release --dart-define=SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+```
+
+**How to tell it is connected:** at checkout, the note at the top says "Your
+order is sent to the restaurant…" instead of "Demo preview only…". If you still
+see the demo note, the two values were not passed in. Check that both
+`--dart-define` parts are in the command and spelled exactly as above.
+
+---
+
+## Part 7: Test everything before going live
+
+Use two devices or browser windows if you can: one as a **customer** and one as
+**staff**. A private/incognito browser window counts as a separate phone.
+
+### 1. Customer places an order
+1. As a customer, add a dish to the cart and open checkout.
+2. Choose **Personal Pickup**, enter a name and a Saudi mobile number such as
+   `0551234567`, pick a branch, and choose **Cash**.
+3. Place the order.
+
+**Expected:** "Order confirmed" with an order number like `SP-1A2B3C4D` and
+the text "Your order was sent to the restaurant."
+
+### 2. Staff see the order
+1. On the staff device, open **Profile → Restaurant admin** (or tap the admin
+   button on the home screen) and log in with the owner's email and password.
+2. Open **Orders**.
+
+**Expected:** the order appears with the customer's name, phone and total.
+A staff account for the *other* branch should **not** see it.
+
+### 3. Status changes and loyalty points
+1. As staff, change the order to **Confirmed**, then **Preparing**, **Ready**
+   and **Completed**.
+2. On the customer device, leave the app and return to it (or reopen checkout).
+
+**Expected:** the customer's points go up by 1 for every 10 SAR of the order.
+A completed or cancelled order can't be changed again; this stops points
+being given twice.
+
+### 4. Using a reward
+Test this only once a customer has enough points. To give a test customer
+points quickly, run this in SQL Editor with the phone number they used:
+
+```sql
+update public.profiles set loyalty_points = 200
+where phone = '+966551234567';
+```
+
+1. As that customer, choose **Redeem 100 points for SAR 10 off** at checkout
+   and place the order.
+
+**Expected:** the total is 10 SAR lower and the balance drops by 100. If staff
+then **cancel** that order, the 100 points come back.
+
+### 5. Reservation
+1. As a customer, open **Reserve**, choose a future date and time, fill in
+   name, phone and branch, and confirm.
+
+**Expected:** "Reservation request sent" with a number like `RS-1A2B3C4D`.
+In the admin area, **Reservations** shows the booking with the name, phone
+and branch. Staff can set it to Confirmed, Completed, No-show or Cancelled.
+
+### 6. Arabic
+Switch the app to Arabic and repeat steps 1 and 5.
+
+**Expected:** all text is in Arabic and laid out right to left.
+
+### Check the data directly (optional)
+In SQL Editor:
+
+```sql
+-- Latest orders
+select order_number, status, customer_name, customer_phone, total_sar, created_at
+from public.orders order by created_at desc limit 10;
+
+-- Latest reservations
+select reservation_number, status, customer_name, reservation_date,
+       reservation_time, guests, branch_id
+from public.reservations order by created_at desc limit 10;
+
+-- Customers and their points
+select full_name, phone, loyalty_points, updated_at
+from public.profiles order by updated_at desc limit 10;
+```
+
+---
+
+## If something goes wrong
+
+| What you see | Likely cause | What to do |
+|---|---|---|
+| Checkout still says "Demo preview only" | The two values were not passed in | Run the command from Part 6 again with both `--dart-define` values |
+| Admin area shows demo orders and no login form | Same as above | Same as above |
+| Customer sees "We could not reach the restaurant…" | Anonymous sign-ins are off, or no internet | Turn on anonymous sign-ins (Part 2) and check the connection |
+| Admin login says "Access not granted" | The account has no role | Run the role command from Part 4 or 5 for that email |
+| Staff see no orders | The orders are for another branch | Check the staff member's branch code (Part 5) |
+| Menu shows only demo dishes | The migrations were not run, or failed | Run Part 3 again and check the counts |
+| "Something in your cart is no longer available" | A dish or option was switched off in the admin area | Expected. The customer removes it and tries again |
+| "You have placed several orders in a short time" | More than 5 orders in 10 minutes from one phone | Expected spam protection. Wait 10 minutes |
+| A reservation says "You already have 3 upcoming reservations" | Spam protection: at most 3 upcoming bookings per phone | Staff can mark old bookings Completed or Cancelled |
+
+## Before going live
+
+- Check the menu, prices, photos, branch phone numbers and opening hours with
+  the owner (Part 3).
+- Give staff accounts only to people who handle orders. Each one sees customer
+  names and phone numbers for their branch.
+- Consider turning on Supabase's bot protection (CAPTCHA) and checking the
+  rate limits under **Authentication**, because anyone who opens the app gets
+  an anonymous account.
+- Make sure the owner, not a developer, controls the Supabase account's email,
+  password reset and billing.
+
+## What is not included yet
+
+- **Online card payments.** Customers pay by cash or card when they receive
+  the order. Online payment needs a payment provider and is a separate task.
+- **Delivery fee.** It is currently 0 SAR. Checkout says the total excludes it.
+- **Promo codes.** The table exists, but customers can't enter a code in
+  connected mode yet. `DEMO10` only works in demo mode.
+- **Menu photo uploads from the admin area.** The photo store exists, but the
+  app doesn't upload to it yet, so a photo picked in the admin area is not
+  saved. The admin area says so when it happens.
+- **Customers viewing their history.** Customers can't yet see their past
+  orders or cancel their own reservations in the app. The database already
+  supports cancelling.
+- **Moving to a new phone.** Anonymous accounts belong to one phone. If the
+  app is reinstalled, its data is cleared, or a staff member logs in to the
+  admin area on that phone, the phone gets a new, empty customer account. Past
+  orders and points stay in the database but aren't linked to the new account.
+  Letting customers save a permanent account (for example, by phone number)
+  would fix this later.
