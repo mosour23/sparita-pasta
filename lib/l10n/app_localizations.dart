@@ -123,6 +123,19 @@ class AppLocalizations {
     'Remove one guest': 'إزالة ضيف',
     'Request a family section for added privacy.':
         'اطلب قسم العائلات لمزيد من الخصوصية.',
+    'Your details': 'بياناتك',
+    'Reservation request sent': 'تم إرسال طلب الحجز',
+    'Reservation number': 'رقم الحجز',
+    'The restaurant will contact you to confirm your reservation.':
+        'سيتواصل معك المطعم لتأكيد حجزك.',
+    'Your request is sent to the restaurant, which will contact you to confirm it.':
+        'يُرسل طلبك إلى المطعم، وسيتواصل معك لتأكيده.',
+    'You already have 3 upcoming reservations. Please contact the restaurant to change one.':
+        'لديك 3 حجوزات قادمة بالفعل. يُرجى التواصل مع المطعم لتعديل أحدها.',
+    'This branch is not taking reservations right now. Please choose another branch.':
+        'هذا الفرع لا يستقبل الحجوزات حاليًا. يُرجى اختيار فرع آخر.',
+    'The restaurant could not accept this reservation. Please check your details and try again.':
+        'تعذّر على المطعم قبول هذا الحجز. يُرجى التحقق من بياناتك والمحاولة مرة أخرى.',
     'Reservation saved': 'تم حفظ الحجز',
     'Reserve a Table': 'احجز طاولة',
     'Reserve a table': 'احجز طاولة',

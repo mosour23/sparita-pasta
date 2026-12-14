@@ -33,6 +33,21 @@ void main() {
     );
     await tester.tap(find.text('Family Section (Privacy)'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.widgetWithText(TextFormField, 'Full name'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Full name'),
+      'Sara Ahmed',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Contact phone'),
+      '0551234567',
+    );
+    tester.testTextInput.hide();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Confirm Reservation'));
     await tester.pumpAndSettle();
 
@@ -56,6 +71,9 @@ void main() {
 
     expect(find.text('Family Section · Privacy'), findsOneWidget);
     expect(find.textContaining('2 guests'), findsOneWidget);
+    expect(find.text('Sara Ahmed'), findsOneWidget);
+    expect(find.text('0551234567'), findsOneWidget);
+    expect(find.text('Al-Nuqra Branch'), findsOneWidget);
     // The status shows as a badge and inside the status dropdown.
     final statusDropdown = find.descendant(
       of: find.byType(DropdownButton<String>),
