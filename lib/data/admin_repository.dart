@@ -136,9 +136,23 @@ class AdminRepository {
     _demoOrderItems[id] = _copyRows(items);
   }
 
-  /// Keeps reservation demos in memory for the current app session.
-  Future<List<Map<String, dynamic>>> reservations() async =>
-      _copyRows(_localReservations);
+  /// Demo mode: reservations kept in memory for this app session.
+  /// Connected: reservations from yesterday onwards, soonest first. Staff see
+  /// only their own branch; admins see every branch.
+  Future<List<Map<String, dynamic>>> reservations() async {
+    if (isDemo) return _copyRows(_localReservations);
+    final yesterday = DateTime.now().subtract(const Duration(days: 1));
+    final rows = await _client
+        .from('reservations')
+        .select(
+          'id,reservation_number,branch_id,customer_name,customer_phone,reservation_date,reservation_time,guests,is_family_section,notes,status',
+        )
+        .gte('reservation_date', yesterday.toIso8601String().substring(0, 10))
+        .order('reservation_date')
+        .order('reservation_time')
+        .limit(200);
+    return _maps(rows);
+  }
 
   Future<void> saveLocalReservation(Reservation reservation) async {
     _localReservations.removeWhere((row) => row['id'] == reservation.id);
@@ -146,8 +160,15 @@ class AdminRepository {
   }
 
   Future<void> setReservationStatus(String id, String status) async {
-    final index = _localReservations.indexWhere((row) => row['id'] == id);
-    if (index >= 0) _localReservations[index]['status'] = status;
+    if (isDemo) {
+      final index = _localReservations.indexWhere((row) => row['id'] == id);
+      if (index >= 0) _localReservations[index]['status'] = status;
+      return;
+    }
+    await _client.rpc(
+      'set_reservation_status',
+      params: {'p_reservation_id': id, 'p_new_status': status},
+    );
   }
 
   Future<List<Map<String, dynamic>>> categories() async {

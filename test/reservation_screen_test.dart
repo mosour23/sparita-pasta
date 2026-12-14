@@ -1,14 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
 import 'package:restaurant_ordering_app/data/admin_repository.dart';
 import 'package:restaurant_ordering_app/l10n/app_localizations.dart';
 import 'package:restaurant_ordering_app/models/reservation.dart';
+import 'package:restaurant_ordering_app/providers/branch_provider.dart';
 import 'package:restaurant_ordering_app/screens/reservation_screen.dart';
 import 'package:restaurant_ordering_app/theme/app_theme.dart';
 
-Widget _app({Locale locale = const Locale('en', 'SA')}) => MaterialApp(
+Widget _app({Locale locale = const Locale('en', 'SA')}) =>
+    ChangeNotifierProvider(
+      create: (_) => BranchProvider(),
+      child: _materialApp(locale),
+    );
+
+Widget _materialApp(Locale locale) => MaterialApp(
   locale: locale,
   supportedLocales: const [Locale('en', 'SA'), Locale('ar', 'SA')],
   localizationsDelegates: const [
@@ -54,12 +62,14 @@ void main() {
 
     await tester.tap(find.text('Family Section (Privacy)'));
     await tester.pumpAndSettle();
+    await _fillDetails(tester);
     await tester.tap(find.text('Confirm Reservation'));
     await tester.pumpAndSettle();
 
     expect(find.text('Reservation saved'), findsOneWidget);
     expect(find.textContaining('3 guests'), findsOneWidget);
     expect(find.textContaining('Family Section'), findsWidgets);
+    expect(find.text('Al-Nuqra Branch'), findsWidgets);
 
     final saved = Reservation.fromMap(
       (await AdminRepository.demo().reservations()).first,
@@ -68,6 +78,38 @@ void main() {
     expect(saved.isFamilySection, isTrue);
     expect(saved.status, 'pending');
     expect(saved.time, '19:00');
+    expect(saved.customerName, 'Sara Ahmed');
+    expect(saved.customerPhone, '0551234567');
+    expect(saved.branchId, 'al_nuqra');
+  });
+
+  testWidgets('reservation needs a name and a Saudi mobile number', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(952, 845);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final before = (await AdminRepository.demo().reservations()).length;
+
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm Reservation'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Required'), findsNWidgets(2));
+    expect(find.text('Reservation saved'), findsNothing);
+
+    await tester.enterText(_field('Full name'), 'Sara Ahmed');
+    await tester.enterText(_field('Contact phone'), '12345');
+    await tester.tap(find.text('Confirm Reservation'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reservation saved'), findsNothing);
+    expect(
+      (await AdminRepository.demo().reservations()).length,
+      before,
+      reason: 'nothing is saved until the details are valid',
+    );
   });
 
   testWidgets('guest count stays between 1 and 12', (tester) async {
@@ -127,4 +169,41 @@ void main() {
     expect(copy.isFamilySection, isTrue);
     expect(copy.status, 'pending');
   });
+
+  test('Reservation reads a Supabase row', () {
+    final reservation = Reservation.fromMap(const {
+      'id': 'uuid-1',
+      'reservation_number': 'RS-1A2B3C4D',
+      'branch_id': 'al_suwaifla',
+      'customer_name': 'Sara Ahmed',
+      'customer_phone': '+966551234567',
+      'reservation_date': '2026-12-24',
+      'reservation_time': '20:30:00',
+      'guests': 4,
+      'is_family_section': true,
+      'notes': '',
+      'status': 'confirmed',
+    });
+    expect(reservation.date, DateTime(2026, 12, 24));
+    expect(reservation.time, '20:30');
+    expect(reservation.reservationNumber, 'RS-1A2B3C4D');
+    expect(reservation.branchId, 'al_suwaifla');
+    expect(reservation.customerPhone, '+966551234567');
+    expect(reservation.status, 'confirmed');
+  });
+}
+
+Finder _field(String label) => find.widgetWithText(TextFormField, label);
+
+Future<void> _fillDetails(WidgetTester tester) async {
+  final scrollable = find.byType(Scrollable).first;
+  await tester.scrollUntilVisible(
+    _field('Full name'),
+    250,
+    scrollable: scrollable,
+  );
+  await tester.enterText(_field('Full name'), 'Sara Ahmed');
+  await tester.enterText(_field('Contact phone'), '0551234567');
+  tester.testTextInput.hide();
+  await tester.pumpAndSettle();
 }

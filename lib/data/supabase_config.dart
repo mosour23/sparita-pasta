@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'customer_session.dart';
 import 'order_service.dart';
+import 'reservation_service.dart';
 
 class SupabaseConfig {
   SupabaseConfig._();
@@ -56,6 +57,22 @@ class SupabaseConfig {
   /// Lets tests check the connected checkout without a Supabase project.
   @visibleForTesting
   static OrderService? debugOrderServiceOverride;
+
+  /// Sends real reservations to the restaurant, or null in demo mode.
+  static ReservationService? get reservationService {
+    final override = debugReservationServiceOverride;
+    if (override != null) return override;
+    final supabase = client;
+    if (supabase == null) return null;
+    return SupabaseReservationService(
+      supabase,
+      ensureSignedIn: ensureCustomerSignedIn,
+    );
+  }
+
+  /// Lets tests check connected reservations without a Supabase project.
+  @visibleForTesting
+  static ReservationService? debugReservationServiceOverride;
 
   /// Why the last customer sign-in failed, or null.
   static String? get customerSignInError => _customerSession?.lastError;

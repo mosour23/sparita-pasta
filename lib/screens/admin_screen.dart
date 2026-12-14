@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/admin_repository.dart';
 import '../data/supabase_config.dart';
 import '../l10n/app_localizations.dart';
+import '../models/reservation.dart';
 import '../providers/branch_provider.dart';
 import '../providers/catalog_provider.dart';
 import '../theme/app_colors.dart';
@@ -776,12 +777,25 @@ class _ReservationsTabState extends State<_ReservationsTab> {
   });
 
   Future<void> _setStatus(String id, String status) async {
-    await widget.repository.setReservationStatus(id, status);
+    try {
+      await widget.repository.setReservationStatus(id, status);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Could not update the reservation: ${_friendlyError(error)}',
+            ),
+          ),
+        );
+      }
+    }
     if (mounted) _reload();
   }
 
   @override
   Widget build(BuildContext context) {
+    final branches = context.watch<BranchProvider>().branches;
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: _future,
       builder: (context, snapshot) {
@@ -796,7 +810,9 @@ class _ReservationsTabState extends State<_ReservationsTab> {
           return _EmptyPanel(
             icon: Icons.event_busy_rounded,
             title: 'No reservations yet',
-            message: 'Customer bookings will appear here for this app session.',
+            message: widget.repository.isDemo
+                ? 'Customer bookings will appear here for this app session.'
+                : 'Upcoming customer bookings will appear here.',
             onRefresh: _reload,
           );
         }
@@ -807,13 +823,29 @@ class _ReservationsTabState extends State<_ReservationsTab> {
             itemCount: reservations.length,
             separatorBuilder: (_, __) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
-              final reservation = reservations[index];
-              final id = reservation['id']?.toString() ?? '';
-              final status = reservation['status']?.toString() ?? 'pending';
-              final guests = reservation['guests']?.toString() ?? '—';
-              final date = _reservationDate(reservation['date']);
-              final time = _reservationTime(reservation['time']);
-              final familySection = reservation['is_family_section'] == true;
+              final reservation = Reservation.fromMap(reservations[index]);
+              final id = reservation.id;
+              final status = reservation.status;
+              final guests = reservation.guests.toString();
+              final date = _reservationDate(
+                reservations[index]['date'] ??
+                    reservations[index]['reservation_date'],
+              );
+              final time = _reservationTime(reservation.time);
+              final familySection = reservation.isFamilySection;
+              final branchName = branches
+                  .where((branch) => branch.id == reservation.branchId)
+                  .map((branch) => branch.localizedName(false))
+                  .firstOrNull;
+              final details = [
+                if (reservation.customerName.isNotEmpty)
+                  reservation.customerName,
+                if (reservation.customerPhone.isNotEmpty)
+                  reservation.customerPhone,
+                if (branchName != null) branchName,
+                if (reservation.reservationNumber.isNotEmpty)
+                  reservation.reservationNumber,
+              ];
               return Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -848,6 +880,15 @@ class _ReservationsTabState extends State<_ReservationsTab> {
                                   '$date · $time',
                                   style: Theme.of(context).textTheme.bodyMedium,
                                 ),
+                                for (final detail in details) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    detail,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
+                                  ),
+                                ],
                               ],
                             ),
                           ),
@@ -904,7 +945,13 @@ class _ReservationsTabState extends State<_ReservationsTab> {
   }
 }
 
-const _reservationStatuses = ['pending', 'confirmed', 'cancelled'];
+const _reservationStatuses = [
+  'pending',
+  'confirmed',
+  'completed',
+  'no_show',
+  'cancelled',
+];
 
 class _OrderStatusPill extends StatelessWidget {
   const _OrderStatusPill({required this.status});
@@ -1018,6 +1065,7 @@ Widget _orderDetailsTile(dynamic rawDetails) {
 
 String _statusLabel(String status) {
   if (status.isEmpty) return status;
+  if (status == 'no_show') return 'No-show';
   return status[0].toUpperCase() + status.substring(1);
 }
 
