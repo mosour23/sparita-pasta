@@ -17,6 +17,8 @@ import 'package:restaurant_ordering_app/screens/home_screen.dart';
 import 'package:restaurant_ordering_app/screens/payment_screen.dart';
 import 'package:restaurant_ordering_app/screens/reservation_screen.dart';
 import 'package:restaurant_ordering_app/screens/profile_screen.dart';
+import 'package:restaurant_ordering_app/data/order_service.dart';
+import 'package:restaurant_ordering_app/data/supabase_config.dart';
 import 'package:restaurant_ordering_app/theme/app_theme.dart';
 import 'package:restaurant_ordering_app/utils/saudi_formatters.dart';
 
@@ -47,6 +49,58 @@ void main() {
           find.text(AppLocalizations(locale).text('Required')),
           findsNWidgets(4),
         );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'connected checkout and confirmation fit at 360x800 in ${locale.languageCode}',
+      (tester) async {
+        SupabaseConfig.debugOrderServiceOverride = _NeverCalledOrderService();
+        addTearDown(() => SupabaseConfig.debugOrderServiceOverride = null);
+        _setViewport(tester);
+        final l10n = AppLocalizations(locale);
+
+        await tester.pumpWidget(_checkoutApp(locale: locale, textScale: 1.8));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            l10n.text(
+              'Your order is sent to the restaurant. Pay when you receive it; no payment is taken in the app.',
+            ),
+          ),
+          findsOneWidget,
+        );
+        await tester.scrollUntilVisible(
+          find.text(l10n.text('Subtotal')),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text(l10n.text('Rewards and promo code')), findsNothing);
+        expect(tester.takeException(), isNull);
+
+        final context = tester.element(find.byType(CheckoutScreen));
+        showDemoOrderSuccessDialog(
+          context,
+          order: const {
+            'order_number': 'SP-1A2B3C4D',
+            'total_sar': 15.0,
+            'customer_name': 'Customer',
+            'customer_phone': '+966551234567',
+          },
+          isDemo: false,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            l10n.text(
+              'Your order was sent to the restaurant. Pay when you receive it.',
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.text('Order number')), findsOneWidget);
+        expect(find.text('SP-1A2B3C4D'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
@@ -290,4 +344,10 @@ Widget _localizedMaterialApp({
     ),
     home: home,
   );
+}
+
+class _NeverCalledOrderService implements OrderService {
+  @override
+  Future<PlacedOrder> placeOrder(Map<String, dynamic> params) =>
+      throw StateError('Layout test must not place an order');
 }

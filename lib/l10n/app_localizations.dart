@@ -185,6 +185,23 @@ class AppLocalizations {
     'Demo only: this order was not sent to the restaurant and no payment was taken.':
         'تجريبي فقط: لم يُرسل الطلب إلى المطعم ولم يتم تحصيل أي مبلغ.',
     'Demo reference': 'الرقم التجريبي',
+    'Order number': 'رقم الطلب',
+    'Your order was sent to the restaurant. Pay when you receive it.':
+        'تم إرسال طلبك إلى المطعم. ادفع عند استلامه.',
+    'Your order is sent to the restaurant. Pay when you receive it; no payment is taken in the app.':
+        'يُرسل طلبك إلى المطعم. ادفع عند استلامه؛ لا يتم تحصيل أي مبلغ داخل التطبيق.',
+    'Card at handoff collects no card details.':
+        'الدفع بالبطاقة عند الاستلام لا يتطلب إدخال بيانات البطاقة.',
+    'We could not reach the restaurant. Check your internet connection and try again.':
+        'تعذّر الاتصال بالمطعم. تحقّق من اتصالك بالإنترنت وحاول مرة أخرى.',
+    'You have placed several orders in a short time. Please wait a few minutes and try again.':
+        'لقد أرسلت عدة طلبات خلال وقت قصير. يُرجى الانتظار بضع دقائق ثم المحاولة مرة أخرى.',
+    'Something in your cart is no longer available. Please review your cart and try again.':
+        'أحد الأصناف في سلتك لم يعد متوفرًا. يُرجى مراجعة السلة والمحاولة مرة أخرى.',
+    'This branch is not taking orders right now. Please choose another branch.':
+        'هذا الفرع لا يستقبل الطلبات حاليًا. يُرجى اختيار فرع آخر.',
+    'The restaurant could not accept this order. Please check your details and try again.':
+        'تعذّر على المطعم قبول هذا الطلب. يُرجى التحقق من بياناتك والمحاولة مرة أخرى.',
     'Order type': 'نوع الطلب',
     'Contact details': 'بيانات التواصل',
     'Full name': 'الاسم الكامل',

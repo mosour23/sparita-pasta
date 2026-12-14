@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'customer_session.dart';
+import 'order_service.dart';
 
 class SupabaseConfig {
   SupabaseConfig._();
@@ -38,6 +40,22 @@ class SupabaseConfig {
   /// failed (for example, no internet); the menu still loads either way.
   static Future<bool> ensureCustomerSignedIn() =>
       _customerSession?.ensureSignedIn() ?? Future.value(false);
+
+  /// Sends real orders to the restaurant, or null in demo mode.
+  static OrderService? get orderService {
+    final override = debugOrderServiceOverride;
+    if (override != null) return override;
+    final supabase = client;
+    if (supabase == null) return null;
+    return SupabaseOrderService(
+      supabase,
+      ensureSignedIn: ensureCustomerSignedIn,
+    );
+  }
+
+  /// Lets tests check the connected checkout without a Supabase project.
+  @visibleForTesting
+  static OrderService? debugOrderServiceOverride;
 
   /// Why the last customer sign-in failed, or null.
   static String? get customerSignInError => _customerSession?.lastError;

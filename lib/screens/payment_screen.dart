@@ -368,6 +368,7 @@ Future<void> showDemoOrderSuccessDialog(
   BuildContext context, {
   required Map<String, dynamic> order,
   List<Map<String, dynamic>> items = const [],
+  bool isDemo = true,
 }) async {
   final orderNumber = order['order_number']?.toString() ?? 'DEMO';
   final total = (order['total_sar'] as num?)?.toDouble() ?? 0;
@@ -407,12 +408,16 @@ Future<void> showDemoOrderSuccessDialog(
             children: [
               Text(
                 context.l10n.text(
-                  'Demo only: this order was not sent to the restaurant and no payment was taken.',
+                  isDemo
+                      ? 'Demo only: this order was not sent to the restaurant and no payment was taken.'
+                      : 'Your order was sent to the restaurant. Pay when you receive it.',
                 ),
               ),
               const SizedBox(height: 12),
               _ConfirmationValue(
-                label: context.l10n.text('Demo reference'),
+                label: context.l10n.text(
+                  isDemo ? 'Demo reference' : 'Order number',
+                ),
                 value: orderNumber,
                 direction: TextDirection.ltr,
                 singleLine: true,

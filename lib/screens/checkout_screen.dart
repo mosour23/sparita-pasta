@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/restaurant_branch.dart';
+import '../data/order_service.dart';
 import '../data/supabase_config.dart';
 import '../providers/cart_provider.dart';
 import '../providers/branch_provider.dart';
@@ -77,8 +78,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     });
   }
 
+  /// True when orders go to the restaurant through Supabase.
+  bool get _isLive => SupabaseConfig.orderService != null;
+
+  /// Loyalty rewards use the demo points stored on the phone, so they only
+  /// apply in demo mode until real points are connected.
+  double _rewardDiscountFor(LoyaltyProvider loyalty, double subtotal) =>
+      _isLive ? 0 : loyalty.discountForSubtotal(subtotal);
+
   double _promoDiscountFor(double subtotal, double rewardDiscount) {
-    if (_appliedPromoCode != _demoPromoCode) return 0;
+    if (_isLive || _appliedPromoCode != _demoPromoCode) return 0;
     final remaining = subtotal - rewardDiscount;
     return remaining < 10 ? remaining : 10;
   }
@@ -128,14 +137,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final orderedItems = List<CartItem>.of(cart.items);
     final orderNotes = cart.orderNotes.trim();
     final subtotal = cart.total;
-    final rewardDiscount = loyalty.discountForSubtotal(subtotal);
+    final rewardDiscount = _rewardDiscountFor(loyalty, subtotal);
     final promoDiscount = _promoDiscountFor(subtotal, rewardDiscount);
     final discount = rewardDiscount + promoDiscount;
     final total = subtotal - discount;
     final createdAt = DateTime.now();
     final orderId = 'demo_${createdAt.microsecondsSinceEpoch}';
     final reference = 'DEMO-${createdAt.millisecondsSinceEpoch}';
-    final isLocalDemo = SupabaseConfig.client == null;
+    final OrderService? orderService = SupabaseConfig.orderService;
     final deliveryAddress = _deliveryMethod == 'Delivery'
         ? _deliveryAddressController.text.trim()
         : null;
@@ -199,13 +208,33 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         )
         .toList();
 
+    if (orderService != null) {
+      await _submitLiveOrder(
+        orderService,
+        params: buildPlaceOrderParams(
+          branchId: branch.id,
+          fulfillmentType: _deliveryMethod,
+          customerName: demoOrder['customer_name'] as String,
+          customerPhone: demoOrder['customer_phone'] as String,
+          items: orderedItems,
+          paymentMethod: _paymentMethod,
+          deliveryAddress: demoOrder['delivery_address'] as String?,
+          deliveryDetails: deliveryDetails,
+          orderNotes: orderNotes,
+        ),
+        confirmation: demoOrder,
+        confirmationItems: demoOrderItems,
+      );
+      return;
+    }
+
     const onlineDemoMethods = {
       'Mada',
       'Visa / Mastercard',
       'Apple Pay',
       'Google Pay',
     };
-    if (isLocalDemo && onlineDemoMethods.contains(_paymentMethod)) {
+    if (onlineDemoMethods.contains(_paymentMethod)) {
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
           builder: (_) =>
@@ -215,27 +244,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
-    // This deliberately remains a local-only demo. It does not log customer
-    // details, contact a restaurant, or process a payment.
+    // Demo mode: the order stays on this phone. It does not contact the
+    // restaurant or process a payment.
     setState(() => _isSubmitting = true);
     try {
-      if (isLocalDemo) {
-        await completeLocalDemoOrder(
-          context,
-          order: demoOrder,
-          items: demoOrderItems,
-        );
-        return;
-      }
-      cart.clear();
-      loyalty.clearRedeemedReward();
-      await showDemoOrderSuccessDialog(
+      await completeLocalDemoOrder(
         context,
         order: demoOrder,
         items: demoOrderItems,
       );
-      if (!mounted) return;
-      Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -252,10 +269,57 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
   }
 
+  /// Sends the order to the restaurant and shows the confirmation with the
+  /// order number and total the database returned. On failure the cart is
+  /// kept so the customer can try again.
+  Future<void> _submitLiveOrder(
+    OrderService orderService, {
+    required Map<String, dynamic> params,
+    required Map<String, dynamic> confirmation,
+    required List<Map<String, dynamic>> confirmationItems,
+  }) async {
+    final CartProvider cart = context.read<CartProvider>();
+    final LoyaltyProvider loyalty = context.read<LoyaltyProvider>();
+    setState(() => _isSubmitting = true);
+    try {
+      final PlacedOrder placed = await orderService.placeOrder(params);
+      if (!mounted) return;
+      cart.clear();
+      loyalty.clearRedeemedReward();
+      await showDemoOrderSuccessDialog(
+        context,
+        order: {
+          ...confirmation,
+          'id': placed.id,
+          'order_number': placed.orderNumber,
+          'subtotal_sar': placed.subtotal,
+          'discount_sar': placed.discount,
+          'total_sar': placed.total,
+        },
+        items: confirmationItems,
+        isDemo: false,
+      );
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } catch (error) {
+      if (!mounted) return;
+      final String message = error is OrderSubmissionException
+          ? error.message
+          : connectionProblemMessage;
+      HapticFeedback.heavyImpact();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(context.l10n.text(message))));
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final bool arabic = l10n.isArabic;
+    final bool isLive = _isLive;
     final CartProvider cart = context.watch<CartProvider>();
     final LoyaltyProvider loyalty = context.watch<LoyaltyProvider>();
     final branches = context.watch<BranchProvider>().branches;
@@ -265,7 +329,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             (candidate) => candidate.id == _selectedBranchId,
             orElse: () => branches.first,
           );
-    final double rewardDiscount = loyalty.discountForSubtotal(cart.total);
+    final double rewardDiscount = _rewardDiscountFor(loyalty, cart.total);
     final double promoDiscount = _promoDiscountFor(cart.total, rewardDiscount);
     final double discount = rewardDiscount + promoDiscount;
     final double finalTotal = cart.total - discount;
@@ -318,7 +382,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 children: [
                   _DemoNotice(
                     text: l10n.text(
-                      'Demo preview only. Orders are not sent and payments are not taken.',
+                      isLive
+                          ? 'Your order is sent to the restaurant. Pay when you receive it; no payment is taken in the app.'
+                          : 'Demo preview only. Orders are not sent and payments are not taken.',
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xl),
@@ -499,7 +565,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       ),
                     ],
                   ),
-                  if (SupabaseConfig.client == null) ...[
+                  if (!isLive) ...[
                     const SizedBox(height: AppSpacing.lg),
                     Text(
                       l10n.text('Online payment demo'),
@@ -545,34 +611,40 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   const SizedBox(height: AppSpacing.sm),
                   Text(
                     l10n.text(
-                      'Card at handoff collects no card details. Online payment options are demos only; no real payment is processed. Do not enter real card details.',
+                      isLive
+                          ? 'Card at handoff collects no card details.'
+                          : 'Card at handoff collects no card details. Online payment options are demos only; no real payment is processed. Do not enter real card details.',
                     ),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
-                  const SizedBox(height: AppSpacing.section),
-                  _SectionTitle(title: l10n.text('Rewards and promo code')),
-                  const SizedBox(height: AppSpacing.md),
-                  _LoyaltyVoucherCard(
-                    points: loyalty.points,
-                    hasRedeemedReward: loyalty.hasRedeemedReward,
-                    onRedeem: loyalty.redeemPoints,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  _PromoCodeField(
-                    controller: _promoCodeController,
-                    appliedCode: _appliedPromoCode,
-                    statusMessage: _promoStatusMessage,
-                    onApply: _applyPromoCode,
-                    onChanged: (value) {
-                      if (_appliedPromoCode != null &&
-                          value.trim().toUpperCase() != _appliedPromoCode) {
-                        setState(() {
-                          _appliedPromoCode = null;
-                          _promoStatusMessage = null;
-                        });
-                      }
-                    },
-                  ),
+                  // Rewards and promo codes stay demo-only until loyalty
+                  // points are connected to the restaurant's database.
+                  if (!isLive) ...[
+                    const SizedBox(height: AppSpacing.section),
+                    _SectionTitle(title: l10n.text('Rewards and promo code')),
+                    const SizedBox(height: AppSpacing.md),
+                    _LoyaltyVoucherCard(
+                      points: loyalty.points,
+                      hasRedeemedReward: loyalty.hasRedeemedReward,
+                      onRedeem: loyalty.redeemPoints,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    _PromoCodeField(
+                      controller: _promoCodeController,
+                      appliedCode: _appliedPromoCode,
+                      statusMessage: _promoStatusMessage,
+                      onApply: _applyPromoCode,
+                      onChanged: (value) {
+                        if (_appliedPromoCode != null &&
+                            value.trim().toUpperCase() != _appliedPromoCode) {
+                          setState(() {
+                            _appliedPromoCode = null;
+                            _promoStatusMessage = null;
+                          });
+                        }
+                      },
+                    ),
+                  ],
                   const SizedBox(height: AppSpacing.section),
                   Container(
                     padding: const EdgeInsets.all(AppSpacing.lg),
