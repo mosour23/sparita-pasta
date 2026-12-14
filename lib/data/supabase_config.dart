@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'customer_session.dart';
+import 'loyalty_service.dart';
 import 'order_service.dart';
 import 'reservation_service.dart';
 
@@ -73,6 +74,22 @@ class SupabaseConfig {
   /// Lets tests check connected reservations without a Supabase project.
   @visibleForTesting
   static ReservationService? debugReservationServiceOverride;
+
+  /// Reads real loyalty points, or null in demo mode.
+  static LoyaltyService? get loyaltyService {
+    final override = debugLoyaltyServiceOverride;
+    if (override != null) return override;
+    final supabase = client;
+    if (supabase == null) return null;
+    return SupabaseLoyaltyService(
+      supabase,
+      ensureSignedIn: ensureCustomerSignedIn,
+    );
+  }
+
+  /// Lets tests check connected loyalty points without a Supabase project.
+  @visibleForTesting
+  static LoyaltyService? debugLoyaltyServiceOverride;
 
   /// Why the last customer sign-in failed, or null.
   static String? get customerSignInError => _customerSession?.lastError;

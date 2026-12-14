@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -81,10 +83,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   /// True when orders go to the restaurant through Supabase.
   bool get _isLive => SupabaseConfig.orderService != null;
 
-  /// Loyalty rewards use the demo points stored on the phone, so they only
-  /// apply in demo mode until real points are connected.
+  /// Promo codes stay demo-only: customers cannot check a real code before
+  /// ordering yet.
   double _rewardDiscountFor(LoyaltyProvider loyalty, double subtotal) =>
-      _isLive ? 0 : loyalty.discountForSubtotal(subtotal);
+      loyalty.discountForSubtotal(subtotal);
+
+  @override
+  void initState() {
+    super.initState();
+    // Show the latest points (staff may have completed an order). Does
+    // nothing in demo mode.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<LoyaltyProvider>().refresh();
+    });
+  }
 
   double _promoDiscountFor(double subtotal, double rewardDiscount) {
     if (_isLive || _appliedPromoCode != _demoPromoCode) return 0;
@@ -221,6 +233,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           deliveryAddress: demoOrder['delivery_address'] as String?,
           deliveryDetails: deliveryDetails,
           orderNotes: orderNotes,
+          rewardCode: loyalty.rewardCode,
         ),
         confirmation: demoOrder,
         confirmationItems: demoOrderItems,
@@ -285,7 +298,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final PlacedOrder placed = await orderService.placeOrder(params);
       if (!mounted) return;
       cart.clear();
-      loyalty.clearRedeemedReward();
+      loyalty.orderPlaced();
       await showDemoOrderSuccessDialog(
         context,
         order: {
@@ -306,6 +319,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final String message = error is OrderSubmissionException
           ? error.message
           : connectionProblemMessage;
+      // Points may have changed; this also drops a reward they no longer
+      // cover.
+      unawaited(loyalty.refresh());
       HapticFeedback.heavyImpact();
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -617,17 +633,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     ),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
-                  // Rewards and promo codes stay demo-only until loyalty
-                  // points are connected to the restaurant's database.
-                  if (!isLive) ...[
-                    const SizedBox(height: AppSpacing.section),
-                    _SectionTitle(title: l10n.text('Rewards and promo code')),
-                    const SizedBox(height: AppSpacing.md),
-                    _LoyaltyVoucherCard(
-                      points: loyalty.points,
-                      hasRedeemedReward: loyalty.hasRedeemedReward,
-                      onRedeem: loyalty.redeemPoints,
+                  const SizedBox(height: AppSpacing.section),
+                  _SectionTitle(
+                    title: l10n.text(
+                      isLive ? 'Your Rewards' : 'Rewards and promo code',
                     ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _LoyaltyVoucherCard(
+                    points: loyalty.points,
+                    hasRedeemedReward: loyalty.hasRedeemedReward,
+                    onRedeem: loyalty.redeemPoints,
+                    isLive: isLive,
+                  ),
+                  // Promo codes stay demo-only for now.
+                  if (!isLive) ...[
                     const SizedBox(height: AppSpacing.md),
                     _PromoCodeField(
                       controller: _promoCodeController,
@@ -829,11 +849,13 @@ class _LoyaltyVoucherCard extends StatelessWidget {
     required this.points,
     required this.hasRedeemedReward,
     required this.onRedeem,
+    this.isLive = false,
   });
 
   final int points;
   final bool hasRedeemedReward;
   final VoidCallback onRedeem;
+  final bool isLive;
 
   @override
   Widget build(BuildContext context) {
@@ -888,34 +910,38 @@ class _LoyaltyVoucherCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(100),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.24),
+                if (!isLive) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(100),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.24),
+                      ),
+                    ),
+                    child: Text(
+                      context.l10n.text('DEMO'),
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                      ),
                     ),
                   ),
-                  child: Text(
-                    context.l10n.text('DEMO'),
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.8,
-                    ),
-                  ),
-                ),
+                ],
               ],
             ),
             const SizedBox(height: 8),
             Text(
               context.l10n.text(
-                'Sample balance; no customer account is connected.',
+                isLive
+                    ? 'Earn 1 point for every SAR 10 once your order is completed.'
+                    : 'Sample balance; no customer account is connected.',
               ),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Colors.white.withValues(alpha: 0.82),

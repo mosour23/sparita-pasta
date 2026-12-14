@@ -86,6 +86,10 @@ String orderErrorMessage(Object error) {
   if (detail.contains('Branch not available')) {
     return 'This branch is not taking orders right now. Please choose another branch.';
   }
+  if (detail.contains('Not enough loyalty points') ||
+      detail.contains('Invalid reward')) {
+    return 'Your points balance has changed. Please check your reward and try again.';
+  }
   if (detail.contains('Sign-in required') || error is AuthException) {
     return connectionProblemMessage;
   }
@@ -107,6 +111,7 @@ Map<String, dynamic> buildPlaceOrderParams({
   String? deliveryAddress,
   Map<String, dynamic> deliveryDetails = const {},
   String orderNotes = '',
+  String? rewardCode,
 }) => {
   'p_branch_id': branchId,
   'p_fulfillment_type': fulfillmentType,
@@ -127,4 +132,5 @@ Map<String, dynamic> buildPlaceOrderParams({
   'p_delivery_address': deliveryAddress,
   'p_delivery_details': deliveryDetails,
   'p_order_notes': orderNotes,
+  'p_reward_code': rewardCode,
 };
