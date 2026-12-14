@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
@@ -22,6 +24,9 @@ import 'utils/saudi_formatters.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SupabaseConfig.initializeIfConfigured();
+  // Sign the customer in anonymously in the background so a slow network
+  // never delays the app opening. Does nothing in demo mode.
+  unawaited(SupabaseConfig.ensureCustomerSignedIn());
   runApp(const RestaurantApp());
 }
 

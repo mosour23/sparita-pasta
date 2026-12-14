@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -40,8 +41,12 @@ class _AdminScreenState extends State<AdminScreen> {
   @override
   void initState() {
     super.initState();
-    if (_client?.auth.currentUser != null) _loadRole();
+    if (_staffUser != null) _loadRole();
   }
+
+  /// The signed-in user, ignoring anonymous customer sessions: those are not
+  /// staff accounts, so staff still see the login form on a customer's phone.
+  User? get _staffUser => staffLoginUser(_client?.auth.currentUser);
 
   @override
   void dispose() {
@@ -70,7 +75,7 @@ class _AdminScreenState extends State<AdminScreen> {
   }
 
   Future<void> _loadRole() async {
-    final user = _client?.auth.currentUser;
+    final user = _staffUser;
     if (user == null || _client == null) {
       if (mounted) setState(() => _role = null);
       return;
@@ -91,6 +96,8 @@ class _AdminScreenState extends State<AdminScreen> {
 
   Future<void> _signOut() async {
     await _client?.auth.signOut();
+    // Hand the device back to an anonymous customer session.
+    unawaited(SupabaseConfig.ensureCustomerSignedIn());
     if (mounted) setState(() => _role = null);
   }
 
@@ -105,7 +112,7 @@ class _AdminScreenState extends State<AdminScreen> {
         onSignOut: () => Navigator.of(context).maybePop(),
       );
     }
-    final user = _client.auth.currentUser;
+    final user = _staffUser;
     if (user == null) {
       return _AdminLoginPage(
         email: _email,
@@ -133,6 +140,13 @@ class _AdminScreenState extends State<AdminScreen> {
       onSignOut: _signOut,
     );
   }
+}
+
+/// Returns [user] when it is an email login that may hold a staff role, or
+/// null for no user and for anonymous customer sessions.
+User? staffLoginUser(User? user) {
+  if (user == null || user.isAnonymous) return null;
+  return user;
 }
 
 String _friendlyError(Object error) {
