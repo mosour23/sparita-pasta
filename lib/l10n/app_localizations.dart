@@ -265,6 +265,10 @@ class AppLocalizations {
     '100 points redeemed': 'تم استبدال 100 نقطة',
     '100 Points Redeemed': 'تم استبدال 100 نقطة',
     'Redeem 100 points for SAR 10 off': 'استبدل 100 نقطة بخصم 10 ريالات',
+    'Earn 1 point for every SAR 10 once your order is completed.':
+        'اكسب نقطة واحدة مقابل كل 10 ريالات عند اكتمال طلبك.',
+    'Your points balance has changed. Please check your reward and try again.':
+        'تغيّر رصيد نقاطك. يُرجى مراجعة المكافأة والمحاولة مرة أخرى.',
     'Sample balance; no customer account is connected.':
         'رصيد نقاط تجريبي غير مرتبط بحساب عميل.',
     'Online payment demo': 'دفع إلكتروني تجريبي',

@@ -40,7 +40,11 @@ class RestaurantApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => CartProvider()),
         ChangeNotifierProvider(create: (_) => CatalogProvider()..load()),
         ChangeNotifierProvider(create: (_) => BranchProvider()..load()),
-        ChangeNotifierProvider(create: (_) => LoyaltyProvider()),
+        ChangeNotifierProvider(
+          create: (_) =>
+              LoyaltyProvider(service: SupabaseConfig.loyaltyService)
+                ..refresh(),
+        ),
         ChangeNotifierProvider(create: (_) => LanguageProvider()),
       ],
       child: Builder(
