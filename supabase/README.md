@@ -5,9 +5,12 @@ The Flutter client uses Supabase Auth and Postgres with row-level security. The 
 ## Set up the project
 
 1. Create a Supabase project owned by the restaurant owner. Keep its recovery email and billing access under the owner's control.
-2. In Supabase **SQL Editor**, run [`migrations/20261007000000_admin_foundation.sql`](migrations/20261007000000_admin_foundation.sql).
-3. In **Authentication → Users**, create the owner's user account. Use the password reset flow if the owner forgets the password; do not store passwords in this app.
-4. In SQL Editor, replace the email below with the owner's login email and grant the first admin role:
+2. In **Authentication → Sign In / Providers**, turn on **Allow anonymous sign-ins**. Customers are signed in this way so their orders, reservations and points stay linked to their phone.
+3. In Supabase **SQL Editor**, run these files in order:
+   1. [`migrations/20261007000000_admin_foundation.sql`](migrations/20261007000000_admin_foundation.sql)
+   2. [`migrations/20261214000000_customers_orders_reservations.sql`](migrations/20261214000000_customers_orders_reservations.sql)
+4. In **Authentication → Users**, create the owner's user account. Use the password reset flow if the owner forgets the password; do not store passwords in this app.
+5. In SQL Editor, replace the email below with the owner's login email and grant the first admin role:
 
    ```sql
    insert into public.user_roles (user_id, role)
@@ -15,7 +18,7 @@ The Flutter client uses Supabase Auth and Postgres with row-level security. The 
    on conflict (user_id) do update set role = excluded.role;
    ```
 
-5. Copy the project URL and publishable key from **Project Settings → API Keys**. Run the app with:
+6. Copy the project URL and publishable key from **Project Settings → API Keys**. Run the app with:
 
    ```powershell
    flutter run -d chrome --dart-define=SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
