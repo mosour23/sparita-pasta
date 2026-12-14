@@ -48,6 +48,8 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
+          SUPABASE_URL="$(printf '%s' "$SUPABASE_URL" | tr -d '[:space:]')"
+          SUPABASE_ANON_KEY="$(printf '%s' "$SUPABASE_ANON_KEY" | tr -d '[:space:]')"
           if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
             echo "::warning::SUPABASE_URL or SUPABASE_ANON_KEY is not set. This APK will run in demo mode."
           fi
@@ -55,14 +57,16 @@ jobs:
       # The app reads the key as SUPABASE_PUBLISHABLE_KEY
       # (lib/data/supabase_config.dart), so the SUPABASE_ANON_KEY secret is
       # passed under that name.
+      # Spaces and line breaks are removed first: a secret pasted with a line
+      # break at the end makes Flutter read the whole option as a file name.
       - name: Build release APK
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          flutter build apk --release \
-            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_ANON_KEY"
+          URL="$(printf '%s' "$SUPABASE_URL" | tr -d '[:space:]')"
+          KEY="$(printf '%s' "$SUPABASE_ANON_KEY" | tr -d '[:space:]')"
+          flutter build apk --release --dart-define=SUPABASE_URL="$URL" --dart-define=SUPABASE_PUBLISHABLE_KEY="$KEY"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
