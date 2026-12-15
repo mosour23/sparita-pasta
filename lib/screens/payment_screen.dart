@@ -7,8 +7,11 @@ import '../l10n/app_localizations.dart';
 import '../models/restaurant_branch.dart';
 import '../providers/cart_provider.dart';
 import '../providers/loyalty_provider.dart';
+import '../providers/restaurant_info_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/saudi_formatters.dart';
+import '../utils/vat.dart';
+import '../widgets/contact_social_section.dart';
 
 class PaymentScreen extends StatefulWidget {
   const PaymentScreen({super.key, required this.order, required this.items});
@@ -385,6 +388,15 @@ Future<void> showDemoOrderSuccessDialog(
   final fulfillment = order['fulfillment_type']?.toString().trim() ?? '';
   final paymentMethod = order['payment_method']?.toString().trim() ?? '';
   final isArabic = context.l10n.isArabic;
+  final double vat =
+      (order['vat_sar'] as num?)?.toDouble() ??
+      VatBreakdown.fromInclusiveTotal(total).vat;
+  final String vatNumber =
+      Provider.of<RestaurantInfoProvider?>(
+        context,
+        listen: false,
+      )?.info.vatNumber ??
+      '';
 
   await showDialog<void>(
     context: context,
@@ -479,7 +491,16 @@ Future<void> showDemoOrderSuccessDialog(
                 ),
               if (items.isNotEmpty) const SizedBox(height: 6),
               _ConfirmationValue(
-                label: context.l10n.text('Total'),
+                label: context.l10n.text('VAT 15%'),
+                value: SaudiFormatters.formatSar(
+                  vat,
+                  arabic: isArabic,
+                  arabicNumerals: isArabic,
+                ),
+                direction: TextDirection.ltr,
+              ),
+              _ConfirmationValue(
+                label: context.l10n.text('Total incl. VAT'),
                 value: SaudiFormatters.formatSar(
                   total,
                   arabic: isArabic,
@@ -488,6 +509,10 @@ Future<void> showDemoOrderSuccessDialog(
                 direction: TextDirection.ltr,
                 emphasized: true,
               ),
+              if (vatNumber.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                VatNumberText(vatNumber: vatNumber),
+              ],
             ],
           ),
         ),

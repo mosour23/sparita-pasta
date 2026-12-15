@@ -161,7 +161,10 @@ class _FlashDealCard extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            SaudiFormatters.formatSar(item.price),
+                            SaudiFormatters.formatSar(
+                              item.price,
+                              arabic: context.l10n.isArabic,
+                            ),
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(
                                   color: AppColors.secondary,

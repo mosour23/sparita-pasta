@@ -72,7 +72,7 @@ void main() {
           findsOneWidget,
         );
         await tester.scrollUntilVisible(
-          find.text(l10n.text('Subtotal')),
+          find.text(l10n.text('Subtotal excl. VAT')),
           300,
           scrollable: find.byType(Scrollable).first,
         );

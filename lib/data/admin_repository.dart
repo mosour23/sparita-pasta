@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/category_model.dart';
 import '../models/food_item_model.dart';
 import '../models/restaurant_branch.dart';
+import '../models/restaurant_info.dart';
 import '../models/reservation.dart';
 
 class AdminRepository {
@@ -70,6 +71,8 @@ class AdminRepository {
   static final List<Map<String, dynamic>> _demoOrders = [];
   static final Map<String, List<Map<String, dynamic>>> _demoOrderItems = {};
   static final List<Map<String, dynamic>> _localReservations = [];
+  static Map<String, dynamic> _demoRestaurantInfo = const RestaurantInfo()
+      .toMap();
 
   SupabaseClient get _client => client!;
 
@@ -88,7 +91,7 @@ class AdminRepository {
     final rows = await _client
         .from('orders')
         .select(
-          'id,order_number,status,fulfillment_type,customer_name,customer_phone,delivery_address,created_at,total_sar',
+          'id,order_number,status,fulfillment_type,customer_name,customer_phone,delivery_address,created_at,total_sar,vat_sar,vat_rate_percent',
         )
         .order('created_at', ascending: false)
         .limit(100);
@@ -305,6 +308,43 @@ class AdminRepository {
       return;
     }
     await _client.from('branches').update(values).eq('id', id);
+  }
+
+  /// The restaurant's contact links and VAT number, or null when the row is
+  /// missing (the VAT migration has not been run yet).
+  Future<Map<String, dynamic>?> restaurantInfo() async {
+    if (isDemo) return Map<String, dynamic>.from(_demoRestaurantInfo);
+    final row = await _client
+        .from('restaurant_settings')
+        .select(
+          'whatsapp_number,instagram_url,snapchat_url,tiktok_url,vat_number',
+        )
+        .maybeSingle();
+    return row == null ? null : Map<String, dynamic>.from(row);
+  }
+
+  /// Admins only: the database refuses changes from anyone else.
+  Future<void> saveRestaurantInfo(RestaurantInfo info) async {
+    if (isDemo) {
+      _demoRestaurantInfo = info.toMap();
+      return;
+    }
+    final rows = await _client
+        .from('restaurant_settings')
+        .update(info.toMap())
+        .eq('id', true)
+        .select('id');
+    if ((rows as List).isEmpty) {
+      throw StateError(
+        'The contact settings were not saved. Check that this account is an '
+        'admin and that the VAT migration has been run.',
+      );
+    }
+  }
+
+  /// Resets Local Demo Mode contact settings. For tests.
+  static void resetDemoRestaurantInfo() {
+    _demoRestaurantInfo = const RestaurantInfo().toMap();
   }
 
   static List<Map<String, dynamic>> _copyRows(

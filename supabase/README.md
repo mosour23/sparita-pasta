@@ -58,13 +58,14 @@ reservations. They see "We could not reach the restaurant…".
 
 ## Part 3: Create the database
 
-The two files in `supabase/migrations/` create all tables, security rules and
+The three files in `supabase/migrations/` create all tables, security rules and
 the starting menu. They must be run **in this order**:
 
 | Order | File | What it creates |
 |---|---|---|
 | 1 | [`20261007000000_admin_foundation.sql`](migrations/20261007000000_admin_foundation.sql) | Branches, categories, the 36-dish menu, dish options, staff roles, orders |
 | 2 | [`20261214000000_customers_orders_reservations.sql`](migrations/20261214000000_customers_orders_reservations.sql) | Customer profiles, reservations, loyalty points, promo codes, the menu photo store, and the checked functions the app uses to place orders and reservations |
+| 3 | [`20261215000000_vat_and_restaurant_settings.sql`](migrations/20261215000000_vat_and_restaurant_settings.sql) | 15% VAT saved with every order (existing orders are filled in too), and the contact settings: WhatsApp, Instagram, Snapchat, TikTok and the VAT registration number |
 
 For each file:
 
@@ -81,10 +82,15 @@ Running a file a second time is safe; it doesn't create duplicates.
 select
   (select count(*) from public.menu_items) as dishes,
   (select count(*) from public.branches) as branches,
-  (select count(*) from public.categories) as categories;
+  (select count(*) from public.categories) as categories,
+  (select count(*) from public.restaurant_settings) as settings;
 ```
 
-You should see `36` dishes, `2` branches and `5` categories.
+You should see `36` dishes, `2` branches, `5` categories and `1` settings row.
+
+**Already set up before December 2026?** If you ran files 1 and 2 earlier,
+you only need to run file 3 now. Your existing orders get their VAT filled in
+automatically.
 
 **Review the starting data with the owner.** The menu, prices, Arabic names,
 photos and branch details were copied from the demo app. Check them before
@@ -215,7 +221,32 @@ where phone = '+966551234567';
 **Expected:** the total is 10 SAR lower and the balance drops by 100. If staff
 then **cancel** that order, the 100 points come back.
 
-### 5. Reservation
+### 5. VAT on the order
+1. As a customer, open the cart and then checkout.
+
+**Expected:** both show **Subtotal excl. VAT**, **VAT 15%** and **Total incl.
+VAT**. The total is the same as the menu prices, because menu prices already
+include VAT. On the staff device, the order in **Orders** shows the same VAT
+line. To check the stored amounts, see "Check the data directly" below.
+
+### 6. Contact links and VAT number
+1. As the owner (admin), open **Restaurant admin → Contact & VAT**.
+2. Enter the real WhatsApp number, the TikTok link and the VAT registration
+   number (15 digits that start and end with 3), then press **Save**.
+3. As a customer, open **Profile** and look at **Contact & Social Media**.
+   Then reopen checkout.
+
+**Expected:** the WhatsApp button opens a chat with the new number, TikTok
+opens the new link, and the VAT number appears on the Profile tab, at checkout
+and on the order confirmation. A customer phone may need the app reopened to
+see the change. A staff (non-admin) account can't open this tab.
+
+Each branch's **Google Maps** button uses the branch's map field (**Restaurant
+admin → Branches → Edit**). Paste the branch's share link from Google Maps
+(it starts with `https://maps.app.goo.gl/`) for an exact pin; plain address
+text is searched instead.
+
+### 7. Reservation
 1. As a customer, open **Reserve**, choose a future date and time, fill in
    name, phone and branch, and confirm.
 
@@ -223,8 +254,8 @@ then **cancel** that order, the 100 points come back.
 In the admin area, **Reservations** shows the booking with the name, phone
 and branch. Staff can set it to Confirmed, Completed, No-show or Cancelled.
 
-### 6. Arabic
-Switch the app to Arabic and repeat steps 1 and 5.
+### 8. Arabic
+Switch the app to Arabic and repeat steps 1, 5 and 7.
 
 **Expected:** all text is in Arabic and laid out right to left.
 
@@ -232,9 +263,13 @@ Switch the app to Arabic and repeat steps 1 and 5.
 In SQL Editor:
 
 ```sql
--- Latest orders
-select order_number, status, customer_name, customer_phone, total_sar, created_at
+-- Latest orders, with the VAT inside each total
+select order_number, status, customer_name, customer_phone,
+       total_sar, vat_sar, total_excl_vat_sar, created_at
 from public.orders order by created_at desc limit 10;
+
+-- Contact links and VAT number
+select * from public.restaurant_settings;
 
 -- Latest reservations
 select reservation_number, status, customer_name, reservation_date,
@@ -258,6 +293,8 @@ from public.profiles order by updated_at desc limit 10;
 | Admin login says "Access not granted" | The account has no role | Run the role command from Part 4 or 5 for that email |
 | Staff see no orders | The orders are for another branch | Check the staff member's branch code (Part 5) |
 | Menu shows only demo dishes | The migrations were not run, or failed | Run Part 3 again and check the counts |
+| **Contact & VAT** says "Settings not found" | File 3 was not run | Run file 3 from Part 3 |
+| Saving **Contact & VAT** says it was not saved | The account is staff, not admin | Log in with the owner's admin account (Part 4) |
 | "Something in your cart is no longer available" | A dish or option was switched off in the admin area | Expected. The customer removes it and tries again |
 | "You have placed several orders in a short time" | More than 5 orders in 10 minutes from one phone | Expected spam protection. Wait 10 minutes |
 | A reservation says "You already have 3 upcoming reservations" | Spam protection: at most 3 upcoming bookings per phone | Staff can mark old bookings Completed or Cancelled |
@@ -271,6 +308,11 @@ from public.profiles order by updated_at desc limit 10;
 - Consider turning on Supabase's bot protection (CAPTCHA) and checking the
   rate limits under **Authentication**, because anyone who opens the app gets
   an anonymous account.
+- Replace the placeholder WhatsApp number (`+966 50 000 0000`) and add the
+  TikTok link and VAT registration number in **Contact & VAT** (Part 7, step 6).
+- Confirm with the restaurant's accountant that menu prices include VAT. The
+  app treats them that way (Saudi rules require prices shown to customers to
+  include VAT), so it shows the VAT inside the total rather than adding 15%.
 - Make sure the owner, not a developer, controls the Supabase account's email,
   password reset and billing.
 
@@ -279,6 +321,9 @@ from public.profiles order by updated_at desc limit 10;
 - **Online card payments.** Customers pay by cash or card when they receive
   the order. Online payment needs a payment provider and is a separate task.
 - **Delivery fee.** It is currently 0 SAR. Checkout says the total excludes it.
+- **ZATCA e-invoices.** The app shows and stores VAT, but it does not issue
+  official electronic tax invoices (with a QR code) to ZATCA. That needs an
+  e-invoicing provider and is a separate task.
 - **Promo codes.** The table exists, but customers can't enter a code in
   connected mode yet. `DEMO10` only works in demo mode.
 - **Menu photo uploads from the admin area.** The photo store exists, but the
