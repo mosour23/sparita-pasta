@@ -255,6 +255,7 @@ class _CartLineState extends State<_CartLine> {
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
+                  flex: 3,
                   child: _showNotes
                       ? const SizedBox.shrink()
                       : Align(
@@ -271,14 +272,18 @@ class _CartLineState extends State<_CartLine> {
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
+                  flex: 2,
+                  child: Align(
                     alignment: AlignmentDirectional.centerEnd,
-                    child: Text(
-                      SaudiFormatters.formatSar(line.total, arabic: arabic),
-                      maxLines: 1,
-                      style: textTheme.titleMedium?.copyWith(
-                        color: AppColors.secondary,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Text(
+                        SaudiFormatters.formatSar(line.total, arabic: arabic),
+                        maxLines: 1,
+                        style: textTheme.titleMedium?.copyWith(
+                          color: AppColors.secondary,
+                        ),
                       ),
                     ),
                   ),
@@ -413,6 +418,7 @@ class _CartSummaryLine extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
+            flex: 3,
             child: Text(
               label,
               style: emphasized ? textTheme.titleSmall : textTheme.bodyMedium,
@@ -420,12 +426,19 @@ class _CartSummaryLine extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.sm),
           Flexible(
-            child: Text(
-              SaudiFormatters.formatSar(amount, arabic: context.l10n.isArabic),
-              textAlign: TextAlign.end,
-              style: emphasized
-                  ? textTheme.titleSmall?.copyWith(color: AppColors.secondary)
-                  : textTheme.bodyMedium,
+            flex: 2,
+            child: Align(
+              alignment: AlignmentDirectional.topEnd,
+              child: Text(
+                SaudiFormatters.formatSar(
+                  amount,
+                  arabic: context.l10n.isArabic,
+                ),
+                textAlign: TextAlign.end,
+                style: emphasized
+                    ? textTheme.titleSmall?.copyWith(color: AppColors.secondary)
+                    : textTheme.bodyMedium,
+              ),
             ),
           ),
         ],

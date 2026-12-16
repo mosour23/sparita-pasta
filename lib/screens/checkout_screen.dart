@@ -1403,14 +1403,17 @@ class _SummaryLine extends StatelessWidget {
           const SizedBox(width: AppSpacing.md),
           Flexible(
             flex: 2,
-            child: Text(
-              SaudiFormatters.formatSarSigned(
-                amount,
-                arabic: context.l10n.isArabic,
-                arabicNumerals: context.l10n.isArabic,
+            child: Align(
+              alignment: AlignmentDirectional.topEnd,
+              child: Text(
+                SaudiFormatters.formatSarSigned(
+                  amount,
+                  arabic: context.l10n.isArabic,
+                  arabicNumerals: context.l10n.isArabic,
+                ),
+                textAlign: TextAlign.end,
+                style: valueStyle,
               ),
-              textAlign: TextAlign.end,
-              style: valueStyle,
             ),
           ),
         ],
