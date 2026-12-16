@@ -50,7 +50,7 @@ class RestaurantApp extends StatelessWidget {
       child: Builder(
         builder: (context) => MaterialApp(
           onGenerateTitle: (context) =>
-              AppLocalizations.of(context).text('Restaurant Ordering App'),
+              AppLocalizations.of(context).text('Sparita'),
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light,
           locale: context.watch<LanguageProvider>().locale,

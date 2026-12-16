@@ -159,7 +159,7 @@ class AppLocalizations {
     'Saving reservation…': 'جارٍ حفظ الحجز…',
     'Confirm Reservation': 'تأكيد الحجز',
 
-    'Restaurant Ordering App': 'تطبيق طلب الطعام',
+    'Sparita': 'سباريتا',
     'Home': 'الرئيسية',
     'Menu': 'القائمة',
     'Reserve': 'حجز',

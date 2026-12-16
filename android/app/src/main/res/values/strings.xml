@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Name under the app icon. Arabic phones show values-ar. -->
+    <string name="app_name">Sparita</string>
+</resources>
