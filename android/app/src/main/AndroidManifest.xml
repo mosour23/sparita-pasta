@@ -2,7 +2,7 @@
     <!-- Needed so the installed app can reach Supabase. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="restaurant_ordering_app"
+        android:label="@string/app_name"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
