@@ -7,6 +7,7 @@ import '../providers/cart_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../utils/saudi_formatters.dart';
+import '../utils/vat.dart';
 import '../widgets/food_item_image.dart';
 import '../widgets/section_header.dart';
 
@@ -254,6 +255,7 @@ class _CartLineState extends State<_CartLine> {
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
+                  flex: 3,
                   child: _showNotes
                       ? const SizedBox.shrink()
                       : Align(
@@ -269,10 +271,21 @@ class _CartLineState extends State<_CartLine> {
                         ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                Text(
-                  SaudiFormatters.formatSar(line.total, arabic: arabic),
-                  style: textTheme.titleMedium?.copyWith(
-                    color: AppColors.secondary,
+                Flexible(
+                  flex: 2,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Text(
+                        SaudiFormatters.formatSar(line.total, arabic: arabic),
+                        maxLines: 1,
+                        style: textTheme.titleMedium?.copyWith(
+                          color: AppColors.secondary,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -352,6 +365,7 @@ class _CartSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final VatBreakdown vat = VatBreakdown.fromInclusiveTotal(subtotal);
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
@@ -360,26 +374,72 @@ class _CartSummary extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  l10n.isArabic
-                      ? 'المجموع الفرعي ($itemCount)'
-                      : 'Subtotal ($itemCount ${itemCount == 1 ? 'item' : 'items'})',
-                  style: textTheme.bodyMedium,
-                ),
-              ),
-              Text(
-                SaudiFormatters.formatSar(subtotal, arabic: l10n.isArabic),
-                style: textTheme.titleSmall,
-              ),
-            ],
+          _CartSummaryLine(
+            label: l10n.isArabic
+                ? '${l10n.text('Subtotal excl. VAT')} ($itemCount)'
+                : 'Subtotal excl. VAT ($itemCount ${itemCount == 1 ? 'item' : 'items'})',
+            amount: vat.totalExclVat,
+          ),
+          _CartSummaryLine(label: l10n.text('VAT 15%'), amount: vat.vat),
+          const Divider(height: AppSpacing.lg),
+          _CartSummaryLine(
+            label: l10n.text('Total incl. VAT'),
+            amount: vat.totalInclVat,
+            emphasized: true,
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            l10n.text('Delivery fees and promo codes are added at checkout.'),
+            '${l10n.text('Prices include 15% VAT.')} ${l10n.text('Delivery fees and promo codes are added at checkout.')}',
             style: textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CartSummaryLine extends StatelessWidget {
+  const _CartSummaryLine({
+    required this.label,
+    required this.amount,
+    this.emphasized = false,
+  });
+
+  final String label;
+  final double amount;
+  final bool emphasized;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 3,
+            child: Text(
+              label,
+              style: emphasized ? textTheme.titleSmall : textTheme.bodyMedium,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Flexible(
+            flex: 2,
+            child: Align(
+              alignment: AlignmentDirectional.topEnd,
+              child: Text(
+                SaudiFormatters.formatSar(
+                  amount,
+                  arabic: context.l10n.isArabic,
+                ),
+                textAlign: TextAlign.end,
+                style: emphasized
+                    ? textTheme.titleSmall?.copyWith(color: AppColors.secondary)
+                    : textTheme.bodyMedium,
+              ),
+            ),
           ),
         ],
       ),

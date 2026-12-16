@@ -9,12 +9,15 @@ import '../data/supabase_config.dart';
 import '../providers/cart_provider.dart';
 import '../providers/branch_provider.dart';
 import '../providers/loyalty_provider.dart';
+import '../providers/restaurant_info_provider.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../utils/external_links.dart';
 import '../utils/form_validators.dart';
 import '../utils/saudi_formatters.dart';
+import '../utils/vat.dart';
+import '../widgets/contact_social_section.dart';
 import '../widgets/section_header.dart';
 import 'payment_screen.dart';
 
@@ -201,6 +204,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       'promo_discount_sar': promoDiscount,
       'delivery_fee_sar': 0.0,
       'total_sar': total,
+      'vat_rate_percent': VatBreakdown.saudiVatRatePercent,
+      'vat_sar': VatBreakdown.fromInclusiveTotal(total).vat,
     };
     final demoOrderItems = orderedItems
         .map(
@@ -308,6 +313,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           'subtotal_sar': placed.subtotal,
           'discount_sar': placed.discount,
           'total_sar': placed.total,
+          'vat_sar': VatBreakdown.fromInclusiveTotal(placed.total).vat,
         },
         items: confirmationItems,
         isDemo: false,
@@ -349,6 +355,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final double promoDiscount = _promoDiscountFor(cart.total, rewardDiscount);
     final double discount = rewardDiscount + promoDiscount;
     final double finalTotal = cart.total - discount;
+    final VatBreakdown vat = VatBreakdown.fromInclusiveTotal(finalTotal);
+    final String vatNumber =
+        context.watch<RestaurantInfoProvider?>()?.info.vatNumber ?? '';
 
     if (cart.items.isEmpty && !_isSubmitting) {
       return Scaffold(
@@ -675,10 +684,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _SummaryLine(
-                          label: l10n.text('Subtotal'),
-                          amount: cart.total,
-                        ),
+                        if (discount > 0)
+                          _SummaryLine(
+                            label: l10n.text('Items'),
+                            amount: cart.total,
+                          ),
                         if (rewardDiscount > 0)
                           _SummaryLine(
                             label: l10n.text(
@@ -693,12 +703,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             amount: -promoDiscount,
                             valueColor: AppColors.success,
                           ),
+                        _SummaryLine(
+                          label: l10n.text('Subtotal excl. VAT'),
+                          amount: vat.totalExclVat,
+                        ),
+                        _SummaryLine(
+                          label: l10n.text('VAT 15%'),
+                          amount: vat.vat,
+                        ),
                         const Divider(height: AppSpacing.xxl),
                         _SummaryLine(
-                          label: l10n.text('Total'),
-                          amount: finalTotal,
+                          label: l10n.text('Total incl. VAT'),
+                          amount: vat.totalInclVat,
                           emphasized: true,
                         ),
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          l10n.text('Prices include 15% VAT.'),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        if (vatNumber.isNotEmpty)
+                          VatNumberText(vatNumber: vatNumber),
                         if (_deliveryMethod == 'Delivery') ...[
                           const SizedBox(height: AppSpacing.sm),
                           Text(
@@ -1378,14 +1403,17 @@ class _SummaryLine extends StatelessWidget {
           const SizedBox(width: AppSpacing.md),
           Flexible(
             flex: 2,
-            child: Text(
-              SaudiFormatters.formatSarSigned(
-                amount,
-                arabic: context.l10n.isArabic,
-                arabicNumerals: context.l10n.isArabic,
+            child: Align(
+              alignment: AlignmentDirectional.topEnd,
+              child: Text(
+                SaudiFormatters.formatSarSigned(
+                  amount,
+                  arabic: context.l10n.isArabic,
+                  arabicNumerals: context.l10n.isArabic,
+                ),
+                textAlign: TextAlign.end,
+                style: valueStyle,
               ),
-              textAlign: TextAlign.end,
-              style: valueStyle,
             ),
           ),
         ],

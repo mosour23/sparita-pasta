@@ -18,6 +18,7 @@ import 'providers/catalog_provider.dart';
 import 'providers/branch_provider.dart';
 import 'providers/loyalty_provider.dart';
 import 'providers/language_provider.dart';
+import 'providers/restaurant_info_provider.dart';
 import 'l10n/app_localizations.dart';
 import 'utils/saudi_formatters.dart';
 
@@ -46,6 +47,7 @@ class RestaurantApp extends StatelessWidget {
                 ..refresh(),
         ),
         ChangeNotifierProvider(create: (_) => LanguageProvider()),
+        ChangeNotifierProvider(create: (_) => RestaurantInfoProvider()..load()),
       ],
       child: Builder(
         builder: (context) => MaterialApp(

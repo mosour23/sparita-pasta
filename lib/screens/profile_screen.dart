@@ -8,6 +8,7 @@ import '../providers/language_provider.dart';
 import '../providers/branch_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/external_links.dart';
+import '../widgets/contact_social_section.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -94,31 +95,11 @@ class ProfileScreen extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               _SectionHeading(
-                title: context.l10n.text('Follow Us'),
+                title: context.l10n.text('Contact & Social Media'),
                 icon: Icons.share_rounded,
               ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 10,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () => openExternalLink(
-                      context,
-                      Uri.https('instagram.com', '/sparita_pasta/'),
-                    ),
-                    icon: const FaIcon(FontAwesomeIcons.instagram),
-                    label: Text(context.l10n.text('Instagram')),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () => openExternalLink(
-                      context,
-                      Uri.https('snapchat.com', '/t/yRqUpvRM'),
-                    ),
-                    icon: const FaIcon(FontAwesomeIcons.snapchat),
-                    label: Text(context.l10n.text('Snapchat')),
-                  ),
-                ],
-              ),
+              const SizedBox(height: 10),
+              const ContactSocialSection(showTitle: false),
               const SizedBox(height: 24),
               Card(
                 color: AppColors.secondary,
@@ -385,8 +366,8 @@ class _BranchCard extends StatelessWidget {
                 ),
                 TextButton.icon(
                   onPressed: () => openExternalLink(context, branch.mapUri),
-                  icon: const Icon(Icons.directions_outlined),
-                  label: Text(context.l10n.text('Directions')),
+                  icon: const FaIcon(FontAwesomeIcons.mapLocationDot, size: 18),
+                  label: Text(context.l10n.text('Google Maps')),
                 ),
               ],
             ),

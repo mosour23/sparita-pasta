@@ -12,7 +12,7 @@ class SaudiFormatters {
     bool arabicNumerals = false,
   }) {
     final String value = _formatAmount(amount, arabicNumerals);
-    return arabic ? '$value ريال' : 'SAR $value';
+    return arabic ? '$value ر.س' : 'SAR $value';
   }
 
   static String formatSarSigned(
@@ -22,7 +22,7 @@ class SaudiFormatters {
   }) {
     final String sign = amount < 0 ? '-' : '';
     final String value = _formatAmount(amount.abs(), arabicNumerals);
-    return arabic ? '$sign$value ريال' : '${sign}SAR $value';
+    return arabic ? '$sign$value ر.س' : '${sign}SAR $value';
   }
 
   static String _formatAmount(double amount, bool arabicNumerals) {

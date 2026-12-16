@@ -45,10 +45,18 @@ class RestaurantBranch {
             : 'Hello, I have a question about an order.',
       });
 
-  Uri get mapUri => Uri.https('www.google.com', '/maps/search/', {
-    'api': '1',
-    'query': mapQuery,
-  });
+  /// A Google Maps link pasted by the admin (such as
+  /// `https://maps.app.goo.gl/...`) opens as is; any other text is searched.
+  Uri get mapUri {
+    final Uri? direct = Uri.tryParse(mapQuery.trim());
+    if (direct != null && direct.scheme == 'https' && direct.host.isNotEmpty) {
+      return direct;
+    }
+    return Uri.https('www.google.com', '/maps/search/', {
+      'api': '1',
+      'query': mapQuery,
+    });
+  }
 }
 
 const restaurantBranches = <RestaurantBranch>[

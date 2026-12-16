@@ -10,10 +10,13 @@ import '../data/admin_repository.dart';
 import '../data/supabase_config.dart';
 import '../l10n/app_localizations.dart';
 import '../models/reservation.dart';
+import '../models/restaurant_info.dart';
 import '../providers/branch_provider.dart';
 import '../providers/catalog_provider.dart';
+import '../providers/restaurant_info_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/saudi_formatters.dart';
+import '../utils/vat.dart';
 import '../widgets/food_item_image.dart';
 
 void _disposeAfterDialog(Iterable<TextEditingController> controllers) {
@@ -381,7 +384,7 @@ class _AdminDashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ar = context.l10n.isArabic;
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         appBar: AppBar(
           title: Text(ar ? 'إدارة المطعم' : 'Restaurant admin'),
@@ -432,6 +435,10 @@ class _AdminDashboard extends StatelessWidget {
                 icon: Icon(Icons.event_available_rounded),
                 text: 'Reservations',
               ),
+              Tab(
+                icon: const Icon(Icons.contact_phone_outlined),
+                text: ar ? 'التواصل والضريبة' : 'Contact & VAT',
+              ),
             ],
           ),
         ),
@@ -450,6 +457,9 @@ class _AdminDashboard extends StatelessWidget {
                       : _AdminOnlyMessage(isArabic: ar),
                   isAdmin
                       ? _ReservationsTab(repository: repository)
+                      : _AdminOnlyMessage(isArabic: ar),
+                  isAdmin
+                      ? _ContactSettingsTab(repository: repository)
                       : _AdminOnlyMessage(isArabic: ar),
                 ],
               ),
@@ -729,8 +739,29 @@ class _OrdersTabState extends State<_OrdersTab> {
                                 ),
                               ),
                             ListTile(
+                              dense: true,
                               title: Text(
-                                ar ? 'الإجمالي' : 'Total',
+                                ar
+                                    ? 'ضريبة القيمة المضافة 15%'
+                                    : 'VAT 15% (included)',
+                              ),
+                              trailing: Text(
+                                SaudiFormatters.formatSar(
+                                  (order['vat_sar'] as num?)?.toDouble() ??
+                                      VatBreakdown.fromInclusiveTotal(
+                                        (order['total_sar'] as num?)
+                                                ?.toDouble() ??
+                                            0,
+                                      ).vat,
+                                  arabic: ar,
+                                ),
+                              ),
+                            ),
+                            ListTile(
+                              title: Text(
+                                ar
+                                    ? 'الإجمالي شامل الضريبة'
+                                    : 'Total incl. VAT',
                                 style: Theme.of(context).textTheme.titleSmall,
                               ),
                               trailing: Text(
@@ -1549,8 +1580,8 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
               ),
               _formField(
                 _price,
-                'Price (SAR)',
-                'السعر (ريال)',
+                'Price incl. VAT (SAR)',
+                'السعر شامل الضريبة (ر.س)',
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
@@ -2057,7 +2088,7 @@ String _branchFieldLabel(String key, bool ar) {
         'address_ar': 'Address (Arabic)',
         'phone': 'Phone',
         'whatsapp_number': 'WhatsApp number',
-        'map_query': 'Map search/location',
+        'map_query': 'Google Maps link or address',
         'opening_hours_en': 'Hours (English)',
         'opening_hours_ar': 'Hours (Arabic)',
       }[key] ??
@@ -2070,12 +2101,244 @@ String _branchFieldLabel(String key, bool ar) {
         'address_ar': 'العنوان بالعربية',
         'phone': 'الهاتف',
         'whatsapp_number': 'رقم واتساب',
-        'map_query': 'الموقع في الخرائط',
+        'map_query': 'رابط خرائط جوجل أو العنوان',
         'opening_hours_en': 'ساعات العمل بالإنجليزية',
         'opening_hours_ar': 'ساعات العمل بالعربية',
       }[key] ??
       en;
   return ar ? arabic : en;
+}
+
+/// Admin -> Contact & VAT: the WhatsApp number, social links and VAT
+/// registration number customers see on the Profile tab and at checkout.
+class _ContactSettingsTab extends StatefulWidget {
+  const _ContactSettingsTab({required this.repository});
+  final AdminRepository repository;
+
+  @override
+  State<_ContactSettingsTab> createState() => _ContactSettingsTabState();
+}
+
+class _ContactSettingsTabState extends State<_ContactSettingsTab> {
+  final _formKey = GlobalKey<FormState>();
+  final _whatsapp = TextEditingController();
+  final _instagram = TextEditingController();
+  final _snapchat = TextEditingController();
+  final _tiktok = TextEditingController();
+  final _vatNumber = TextEditingController();
+  late Future<Map<String, dynamic>?> _future;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    _future = widget.repository.restaurantInfo().then((row) {
+      if (row != null) _fill(RestaurantInfo.fromMap(row));
+      return row;
+    });
+  }
+
+  void _reload() => setState(() {
+    _load();
+  });
+
+  void _fill(RestaurantInfo info) {
+    _whatsapp.text = info.whatsappNumber.isEmpty
+        ? ''
+        : '+${info.whatsappNumber}';
+    _instagram.text = info.instagramUrl;
+    _snapchat.text = info.snapchatUrl;
+    _tiktok.text = info.tiktokUrl;
+    _vatNumber.text = info.vatNumber;
+  }
+
+  @override
+  void dispose() {
+    for (final controller in [
+      _whatsapp,
+      _instagram,
+      _snapchat,
+      _tiktok,
+      _vatNumber,
+    ]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  String? _validateWhatsapp(String? value, bool ar) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return null;
+    return RestaurantInfo.normalizeWhatsappNumber(text) == null
+        ? (ar
+              ? 'أدخل رقم جوال سعودي مثل ‎+966 5X XXX XXXX'
+              : 'Enter a Saudi mobile number like +966 5X XXX XXXX.')
+        : null;
+  }
+
+  String? _validateLink(String? value, bool ar) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return null;
+    return RestaurantInfo.httpsLink(text) == null
+        ? (ar
+              ? 'أدخل رابطًا كاملًا يبدأ بـ https://'
+              : 'Enter a full link that starts with https://')
+        : null;
+  }
+
+  String? _validateVat(String? value, bool ar) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return null;
+    return RestaurantInfo.isValidVatNumber(text)
+        ? null
+        : (ar
+              ? 'الرقم الضريبي 15 رقمًا يبدأ وينتهي بالرقم 3.'
+              : 'The VAT number is 15 digits that start and end with 3.');
+  }
+
+  Future<void> _save() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final info = RestaurantInfo(
+      whatsappNumber:
+          RestaurantInfo.normalizeWhatsappNumber(_whatsapp.text.trim()) ?? '',
+      instagramUrl: _instagram.text.trim(),
+      snapchatUrl: _snapchat.text.trim(),
+      tiktokUrl: _tiktok.text.trim(),
+      vatNumber: _vatNumber.text.trim(),
+    );
+    final infoProvider = context.read<RestaurantInfoProvider?>();
+    final messenger = ScaffoldMessenger.of(context);
+    final ar = context.l10n.isArabic;
+    setState(() => _saving = true);
+    try {
+      await widget.repository.saveRestaurantInfo(info);
+      await infoProvider?.load();
+      _fill(info);
+      messenger.showSnackBar(
+        SnackBar(content: Text(ar ? 'تم حفظ بيانات التواصل.' : 'Saved.')),
+      );
+    } catch (error) {
+      if (mounted) _showError(context, error);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = context.l10n.isArabic;
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return _ErrorPanel(error: snapshot.error!, onRetry: _reload);
+        }
+        if (snapshot.data == null) {
+          return _EmptyPanel(
+            icon: Icons.contact_phone_outlined,
+            title: ar ? 'الإعدادات غير موجودة' : 'Settings not found',
+            message: ar
+                ? 'شغّل ملف ضريبة القيمة المضافة في قاعدة البيانات أولًا (راجع supabase/README.md).'
+                : 'Run the VAT migration on the database first (see supabase/README.md).',
+            onRefresh: _reload,
+          );
+        }
+        return Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                ar
+                    ? 'تظهر هذه الروابط في صفحة المطعم، ويظهر الرقم الضريبي عند الدفع وفي تأكيد الطلب. اترك الحقل فارغًا لإخفائه.'
+                    : 'These links appear on the restaurant profile. The VAT number appears at checkout and on the order confirmation. Leave a field empty to hide it.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              _settingsField(
+                _whatsapp,
+                ar ? 'رقم واتساب' : 'WhatsApp number',
+                hint: '+966 50 000 0000',
+                keyboardType: TextInputType.phone,
+                validator: (v) => _validateWhatsapp(v, ar),
+              ),
+              _settingsField(
+                _instagram,
+                ar ? 'رابط إنستغرام' : 'Instagram link',
+                hint: 'https://instagram.com/...',
+                validator: (v) => _validateLink(v, ar),
+              ),
+              _settingsField(
+                _snapchat,
+                ar ? 'رابط سناب شات' : 'Snapchat link',
+                hint: 'https://snapchat.com/...',
+                validator: (v) => _validateLink(v, ar),
+              ),
+              _settingsField(
+                _tiktok,
+                ar ? 'رابط تيك توك' : 'TikTok link',
+                hint: 'https://www.tiktok.com/@...',
+                validator: (v) => _validateLink(v, ar),
+              ),
+              _settingsField(
+                _vatNumber,
+                ar ? 'الرقم الضريبي' : 'VAT registration number',
+                hint: '3XXXXXXXXXXXXX3',
+                keyboardType: TextInputType.number,
+                validator: (v) => _validateVat(v, ar),
+              ),
+              Text(
+                ar
+                    ? 'روابط خرائط جوجل لكل فرع تُعدَّل من تبويب الفروع.'
+                    : 'Each branch\'s Google Maps link is edited in the Branches tab.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _saving ? null : _save,
+                icon: _saving
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.save_outlined),
+                label: Text(ar ? 'حفظ' : 'Save'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _settingsField(
+    TextEditingController controller,
+    String label, {
+    required String hint,
+    required FormFieldValidator<String> validator,
+    TextInputType keyboardType = TextInputType.url,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      textDirection: TextDirection.ltr,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        hintTextDirection: TextDirection.ltr,
+      ),
+      validator: validator,
+    ),
+  );
 }
 
 class _ErrorPanel extends StatelessWidget {
