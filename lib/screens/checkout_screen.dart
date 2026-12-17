@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../models/food_item_model.dart';
+import '../models/order_offers.dart';
 import '../models/restaurant_branch.dart';
 import '../data/order_service.dart';
 import '../data/supabase_config.dart';
 import '../providers/cart_provider.dart';
 import '../providers/branch_provider.dart';
+import '../providers/catalog_provider.dart';
 import '../providers/loyalty_provider.dart';
 import '../providers/restaurant_info_provider.dart';
 import '../l10n/app_localizations.dart';
@@ -94,6 +97,33 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         freeMealValue: _mostExpensiveDish(cart),
       );
 
+  /// The admin's offers: delivery fee, free delivery and free items.
+  OrderOffers _offers({bool listen = false}) =>
+      Provider.of<RestaurantInfoProvider?>(
+        context,
+        listen: listen,
+      )?.info.offers ??
+      const OrderOffers();
+
+  double _deliveryFeeFor(OrderOffers offers, double subtotal) =>
+      offers.deliveryFeeFor(subtotal, delivery: _deliveryMethod == 'Delivery');
+
+  /// Menu items the order gets free from the admin's offers. Items no longer
+  /// on the menu are left out, as the database does.
+  List<FoodItemModel> _freeItemsFor(
+    OrderOffers offers,
+    double subtotal, {
+    bool listen = false,
+  }) {
+    final List<FoodItemModel> menu =
+        Provider.of<CatalogProvider?>(context, listen: listen)?.items ??
+        FoodItemModel.mockPopular();
+    return [
+      for (final offer in offers.freeItemsFor(subtotal))
+        ...menu.where((item) => item.id == offer.menuItemId).take(1),
+    ];
+  }
+
   /// Price of the most expensive dish in the cart, with its options. The
   /// meal card makes this dish free, the same way the database works it out.
   static double _mostExpensiveDish(CartProvider cart) => cart.items.fold(
@@ -104,7 +134,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   @override
   void initState() {
     super.initState();
-    // Show the latest points (staff may have completed an order). Does
+    // Show the latest meal stamps (staff may have completed an order). Does
     // nothing in demo mode.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<LoyaltyProvider>().refresh();
@@ -165,7 +195,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final rewardDiscount = _rewardDiscountFor(loyalty, cart);
     final promoDiscount = _promoDiscountFor(subtotal, rewardDiscount);
     final discount = rewardDiscount + promoDiscount;
-    final total = subtotal - discount;
+    final OrderOffers offers = _offers();
+    final double deliveryFee = _deliveryFeeFor(offers, subtotal);
+    final List<FoodItemModel> freeItems = _freeItemsFor(offers, subtotal);
+    final total = subtotal - discount + deliveryFee;
     final createdAt = DateTime.now();
     final orderId = 'demo_${createdAt.microsecondsSinceEpoch}';
     final reference = 'DEMO-${createdAt.millisecondsSinceEpoch}';
@@ -212,7 +245,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       'discount_sar': discount,
       'promo_code': _appliedPromoCode,
       'promo_discount_sar': promoDiscount,
-      'delivery_fee_sar': 0.0,
+      'delivery_fee_sar': deliveryFee,
       'total_sar': total,
       'vat_rate_percent': VatBreakdown.saudiVatRatePercent,
       'vat_sar': VatBreakdown.fromInclusiveTotal(total).vat,
@@ -234,6 +267,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           },
         )
         .toList();
+    for (final item in freeItems) {
+      demoOrderItems.add({
+        'id': '${orderId}_free_${item.id}',
+        'order_id': orderId,
+        'menu_item_id': item.id,
+        'item_name_snapshot': '${item.localizedName(false)} (free offer)',
+        'quantity': 1,
+        'unit_price_sar': 0.0,
+        'line_total_sar': 0.0,
+        'selected_options': '',
+        'instructions': '',
+      });
+    }
 
     if (orderService != null) {
       await _submitLiveOrder(
@@ -322,6 +368,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           'order_number': placed.orderNumber,
           'subtotal_sar': placed.subtotal,
           'discount_sar': placed.discount,
+          'delivery_fee_sar': placed.deliveryFee,
           'total_sar': placed.total,
           'vat_sar': VatBreakdown.fromInclusiveTotal(placed.total).vat,
         },
@@ -335,7 +382,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final String message = error is OrderSubmissionException
           ? error.message
           : connectionProblemMessage;
-      // Points may have changed; this also drops a reward they no longer
+      // Stamps may have changed; this also drops a free meal they no longer
       // cover.
       unawaited(loyalty.refresh());
       HapticFeedback.heavyImpact();
@@ -364,7 +411,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final double rewardDiscount = _rewardDiscountFor(loyalty, cart);
     final double promoDiscount = _promoDiscountFor(cart.total, rewardDiscount);
     final double discount = rewardDiscount + promoDiscount;
-    final double finalTotal = cart.total - discount;
+    final OrderOffers offers = _offers(listen: true);
+    final double deliveryFee = _deliveryFeeFor(offers, cart.total);
+    final List<FoodItemModel> freeItems = _freeItemsFor(
+      offers,
+      cart.total,
+      listen: true,
+    );
+    final bool isDelivery = _deliveryMethod == 'Delivery';
+    final double toFreeDelivery = isDelivery
+        ? offers.amountToFreeDelivery(cart.total)
+        : 0;
+    final double finalTotal = cart.total - discount + deliveryFee;
     final VatBreakdown vat = VatBreakdown.fromInclusiveTotal(finalTotal);
     final String vatNumber =
         context.watch<RestaurantInfoProvider?>()?.info.vatNumber ?? '';
@@ -655,16 +713,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   const SizedBox(height: AppSpacing.section),
                   _SectionTitle(
                     title: l10n.text(
-                      isLive ? 'Your Rewards' : 'Rewards and promo code',
+                      isLive ? 'Offers' : 'Offers and promo code',
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  _LoyaltyVoucherCard(
-                    points: loyalty.points,
-                    hasRedeemedReward: loyalty.hasRedeemedReward,
-                    redeemedReward: loyalty.redeemedReward,
-                    onRedeem: loyalty.redeemPoints,
-                    isLive: isLive,
+                  _OffersCard(
+                    freeItems: freeItems,
+                    toFreeDelivery: toFreeDelivery,
+                    freeDeliveryReached:
+                        isDelivery &&
+                        offers.hasFreeDeliveryOffer &&
+                        deliveryFee == 0,
+                    loyalty: loyalty,
                   ),
                   // Promo codes stay demo-only for now.
                   if (!isLive) ...[
@@ -695,15 +755,36 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (discount > 0)
+                        if (discount > 0 || isDelivery)
                           _SummaryLine(
                             label: l10n.text('Items'),
                             amount: cart.total,
                           ),
+                        for (final item in freeItems)
+                          _SummaryLine(
+                            label: l10n.freeItemLabel(
+                              item.localizedName(arabic),
+                            ),
+                            amount: 0,
+                            valueText: l10n.text('Free'),
+                            valueColor: AppColors.success,
+                          ),
+                        if (isDelivery)
+                          _SummaryLine(
+                            label: l10n.text('Delivery fee'),
+                            amount: deliveryFee,
+                            valueText: deliveryFee == 0
+                                ? l10n.text('Free')
+                                : null,
+                            valueColor: deliveryFee == 0
+                                ? AppColors.success
+                                : null,
+                          ),
                         if (rewardDiscount > 0)
                           _SummaryLine(
                             label: l10n.text(
-                              loyalty.redeemedReward ?? 'Loyalty discount',
+                              loyalty.redeemedReward ??
+                                  LoyaltyProvider.stampMealReward,
                             ),
                             amount: -rewardDiscount,
                             valueColor: AppColors.success,
@@ -735,15 +816,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         ),
                         if (vatNumber.isNotEmpty)
                           VatNumberText(vatNumber: vatNumber),
-                        if (_deliveryMethod == 'Delivery') ...[
-                          const SizedBox(height: AppSpacing.sm),
-                          Text(
-                            l10n.text(
-                              'Delivery fee is not configured; the total excludes it.',
-                            ),
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ],
                       ],
                     ),
                   ),
@@ -880,212 +952,129 @@ class _CheckoutBottomBar extends StatelessWidget {
   }
 }
 
-class _LoyaltyVoucherCard extends StatelessWidget {
-  const _LoyaltyVoucherCard({
-    required this.points,
-    required this.hasRedeemedReward,
-    required this.onRedeem,
-    this.redeemedReward,
-    this.isLive = false,
+/// What the admin's offers give this order: free items reached, how much
+/// more for free delivery, and the meal card's free meal.
+class _OffersCard extends StatelessWidget {
+  const _OffersCard({
+    required this.freeItems,
+    required this.toFreeDelivery,
+    required this.freeDeliveryReached,
+    required this.loyalty,
   });
 
-  final int points;
-  final bool hasRedeemedReward;
-
-  /// The reward chosen for this order, e.g. "Free Pepsi" picked on Home.
-  final String? redeemedReward;
-  final VoidCallback onRedeem;
-  final bool isLive;
+  final List<FoodItemModel> freeItems;
+  final double toFreeDelivery;
+  final bool freeDeliveryReached;
+  final LoyaltyProvider loyalty;
 
   @override
   Widget build(BuildContext context) {
-    const int pointsPerReward = LoyaltyProvider.pointsPerReward;
-    final int pointsToNextReward = pointsPerReward - points % pointsPerReward;
-    final double progress = (points % pointsPerReward) / pointsPerReward;
-    final bool canRedeem = !hasRedeemedReward && points >= pointsPerReward;
+    final l10n = context.l10n;
+    final bool arabic = l10n.isArabic;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final bool usingFreeMeal =
+        loyalty.redeemedReward == LoyaltyProvider.stampMealReward;
+    final lines = <Widget>[
+      for (final item in freeItems)
+        _OfferLine(
+          icon: Icons.card_giftcard_rounded,
+          text: l10n.freeItemAdded(item.localizedName(arabic)),
+          positive: true,
+        ),
+      if (freeDeliveryReached)
+        _OfferLine(
+          icon: Icons.delivery_dining_rounded,
+          text: l10n.text('Your delivery is free.'),
+          positive: true,
+        ),
+      if (toFreeDelivery > 0)
+        _OfferLine(
+          icon: Icons.delivery_dining_rounded,
+          text: l10n.addForFreeDelivery(
+            SaudiFormatters.formatSar(toFreeDelivery, arabic: arabic),
+          ),
+        ),
+      if (loyalty.mealCardEnabled)
+        _OfferLine(
+          icon: Icons.restaurant_rounded,
+          text: usingFreeMeal
+              ? l10n.text(
+                  'Your most expensive dish is free with the meal card.',
+                )
+              : l10n.mealStampsProgress(
+                  loyalty.mealStamps.clamp(0, loyalty.mealsNeeded),
+                  loyalty.mealsNeeded,
+                ),
+          positive: usingFreeMeal,
+        ),
+    ];
 
     return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: [AppColors.secondary, AppColors.primary],
-        ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.secondary.withValues(alpha: 0.16),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        color: AppColors.surfaceMuted,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(
-                    Icons.stars_rounded,
-                    color: Colors.white,
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    context.l10n.loyaltyPointsAvailable(points),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                if (!isLive) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(100),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.24),
-                      ),
-                    ),
-                    child: Text(
-                      context.l10n.text('DEMO'),
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (lines.isEmpty)
             Text(
-              context.l10n.text(
-                isLive
-                    ? 'Earn 1 point for every SAR 10 once your order is completed.'
-                    : 'Sample balance; no customer account is connected.',
-              ),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Colors.white.withValues(alpha: 0.82),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Divider(color: Colors.white.withValues(alpha: 0.24), height: 1),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    context.l10n.text('Loyalty Points'),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Colors.white.withValues(alpha: 0.84),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: Directionality(
-                      textDirection: TextDirection.ltr,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          '$points ${context.l10n.text('points')}',
-                          maxLines: 1,
-                          softWrap: false,
-                          style: Theme.of(context).textTheme.titleSmall
-                              ?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                              ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Semantics(
-              label: context.l10n.pointsUntilReward(pointsToNextReward),
-              value: '${(progress * 100).round()}%',
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(99),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 7,
-                  backgroundColor: Colors.white.withValues(alpha: 0.24),
-                  color: AppColors.subtle,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              context.l10n.pointsUntilReward(pointsToNextReward),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Colors.white.withValues(alpha: 0.84),
-              ),
-            ),
-            const SizedBox(height: 14),
+              l10n.text('No offers apply to this order.'),
+              style: textTheme.bodyMedium,
+            )
+          else
+            ...lines,
+          if (usingFreeMeal || loyalty.canUseFreeMealStamp) ...[
+            const SizedBox(height: AppSpacing.sm),
             SizedBox(
               width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: canRedeem ? onRedeem : null,
-                icon: Icon(
-                  hasRedeemedReward
-                      ? Icons.check_circle_outline_rounded
-                      : Icons.redeem_rounded,
-                ),
-                label: Text(
-                  context.l10n.text(
-                    !hasRedeemedReward
-                        ? 'Redeem 100 points for SAR 10 off'
-                        : (redeemedReward == null ||
-                              redeemedReward == '100 Points Redeemed')
-                        ? '100 points redeemed'
-                        : redeemedReward!,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: AppColors.secondary,
-                  disabledBackgroundColor: Colors.white.withValues(alpha: 0.58),
-                  disabledForegroundColor: AppColors.secondary.withValues(
-                    alpha: 0.62,
-                  ),
-                  shape: const StadiumBorder(),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                ),
-              ),
+              child: usingFreeMeal
+                  ? OutlinedButton.icon(
+                      onPressed: loyalty.cancelFreeMeal,
+                      icon: const Icon(Icons.close_rounded),
+                      label: Text(l10n.text('Keep my free meal for later')),
+                    )
+                  : FilledButton.icon(
+                      onPressed: loyalty.hasRedeemedReward
+                          ? null
+                          : loyalty.redeemFreeMealStamp,
+                      icon: const Icon(Icons.card_giftcard_rounded),
+                      label: Text(l10n.text('Use my free meal')),
+                    ),
             ),
           ],
-        ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OfferLine extends StatelessWidget {
+  const _OfferLine({
+    required this.icon,
+    required this.text,
+    this.positive = false,
+  });
+
+  final IconData icon;
+  final String text;
+  final bool positive;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color color = positive ? AppColors.success : AppColors.textMuted;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: color),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
+          ),
+        ],
       ),
     );
   }
@@ -1396,11 +1385,15 @@ class _SummaryLine extends StatelessWidget {
   final Color? valueColor;
   final bool emphasized;
 
+  /// Shown instead of the amount, such as "Free".
+  final String? valueText;
+
   const _SummaryLine({
     required this.label,
     required this.amount,
     this.valueColor,
     this.emphasized = false,
+    this.valueText,
   });
 
   @override
@@ -1424,11 +1417,12 @@ class _SummaryLine extends StatelessWidget {
             child: Align(
               alignment: AlignmentDirectional.topEnd,
               child: Text(
-                SaudiFormatters.formatSarSigned(
-                  amount,
-                  arabic: context.l10n.isArabic,
-                  arabicNumerals: context.l10n.isArabic,
-                ),
+                valueText ??
+                    SaudiFormatters.formatSarSigned(
+                      amount,
+                      arabic: context.l10n.isArabic,
+                      arabicNumerals: context.l10n.isArabic,
+                    ),
                 textAlign: TextAlign.end,
                 style: valueStyle,
               ),

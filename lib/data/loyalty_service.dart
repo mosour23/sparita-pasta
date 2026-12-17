@@ -1,12 +1,10 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Reads the customer's real loyalty points. Only exists when Supabase is
-/// connected. Points are added by the database when staff mark an order
-/// completed, and spent by `place_order` when a reward is used.
+/// Reads the customer's meal card stamps. Only exists when Supabase is
+/// connected. The database adds a stamp when staff complete an order and
+/// uses them when `place_order` gets the free meal.
 abstract class LoyaltyService {
-  Future<int> fetchPoints();
-
-  /// Meal card stamps: one per completed order. 6 stamps give a free meal.
+  /// Meal card stamps: one per completed order.
   Future<int> fetchMealStamps();
 }
 
@@ -15,21 +13,6 @@ class SupabaseLoyaltyService implements LoyaltyService {
 
   final SupabaseClient _client;
   final Future<bool> Function() ensureSignedIn;
-
-  @override
-  Future<int> fetchPoints() async {
-    final signedIn = await ensureSignedIn();
-    final userId = _client.auth.currentUser?.id;
-    if (!signedIn || userId == null) {
-      throw StateError('Not signed in');
-    }
-    final row = await _client
-        .from('profiles')
-        .select('loyalty_points')
-        .eq('id', userId)
-        .maybeSingle();
-    return (row?['loyalty_points'] as num?)?.toInt() ?? 0;
-  }
 
   @override
   Future<int> fetchMealStamps() async {

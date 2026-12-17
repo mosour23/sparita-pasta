@@ -11,6 +11,7 @@ class PlacedOrder {
     required this.subtotal,
     required this.discount,
     required this.total,
+    this.deliveryFee = 0,
   });
 
   factory PlacedOrder.fromMap(Map<String, dynamic> map) => PlacedOrder(
@@ -19,6 +20,7 @@ class PlacedOrder {
     subtotal: (map['subtotal_sar'] as num?)?.toDouble() ?? 0,
     discount: (map['discount_sar'] as num?)?.toDouble() ?? 0,
     total: (map['total_sar'] as num?)?.toDouble() ?? 0,
+    deliveryFee: (map['delivery_fee_sar'] as num?)?.toDouble() ?? 0,
   );
 
   final String id;
@@ -26,6 +28,7 @@ class PlacedOrder {
   final double subtotal;
   final double discount;
   final double total;
+  final double deliveryFee;
 }
 
 /// An order that could not be sent. [message] is English text that has an
@@ -86,9 +89,10 @@ String orderErrorMessage(Object error) {
   if (detail.contains('Branch not available')) {
     return 'This branch is not taking orders right now. Please choose another branch.';
   }
-  if (detail.contains('Not enough loyalty points') ||
+  if (detail.contains('Not enough meal stamps') ||
+      detail.contains('Not enough loyalty points') ||
       detail.contains('Invalid reward')) {
-    return 'Your points balance has changed. Please check your reward and try again.';
+    return 'Your meal card has changed. Please check your free meal and try again.';
   }
   if (detail.contains('Sign-in required') || error is AuthException) {
     return connectionProblemMessage;

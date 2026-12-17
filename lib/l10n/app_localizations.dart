@@ -21,30 +21,11 @@ class AppLocalizations {
       ? (guests == 1 ? 'ضيف واحد' : '$guests ضيوف')
       : (guests == 1 ? '1 guest' : '$guests guests');
 
-  String pointsToBeEarned(int points) => isArabic
-      ? 'النقاط التي ستكسبها: $points'
-      : 'Points to be earned: $points';
-
-  String availablePoints(int points) =>
-      isArabic ? 'النقاط المتاحة: $points' : 'Available points: $points';
-
-  String loyaltyPointsAvailable(int points) => isArabic
-      ? 'لديك $points نقطة ولاء متاحة للاستبدال'
-      : 'You have $points Loyalty Points available to redeem';
-
   String demoOrderConfirmation(String orderNumber, String total) => isArabic
       ? 'تم حفظ الطلب التجريبي $orderNumber في إدارة المطعم > الطلبات.\n'
             'الإجمالي: $total\n\nلم تتم معالجة أي دفعة.'
       : 'Demo order $orderNumber was saved to Admin > Orders.\n'
             'Total: $total\n\nNo payment was processed.';
-
-  String pointsUntilReward(int points) => isArabic
-      ? 'تبقّى $points نقطة للمكافأة التالية'
-      : '$points pts to your next reward';
-
-  String orderPlacedMessage(int earnedPoints) => isArabic
-      ? 'يجري تجهيز طلبك. لقد كسبت $earnedPoints نقطة ولاء.'
-      : 'Your order is being prepared. You earned $earnedPoints loyalty points.';
 
   String placeOrder(String price) =>
       isArabic ? 'تأكيد الطلب · $price' : 'Place Order · $price';
@@ -53,34 +34,36 @@ class AppLocalizations {
       ? 'ستتوفر ميزة $label بعد إعداد روابط التواصل.'
       : '$label will open when contact links are configured.';
 
-  String loyaltyActionMessage(String rewardName, {required bool redeemed}) {
-    if (isArabic) {
-      return redeemed
-          ? 'تم استبدال $rewardName بنجاح.'
-          : 'لا تملك نقاطًا كافية لاستبدال $rewardName بعد.';
-    }
-    return redeemed
-        ? '$rewardName redeemed successfully.'
-        : 'You do not have enough points for $rewardName yet.';
-  }
-
-  String rewardProgress(bool canRedeemMeal, int pointsNeeded) {
-    if (isArabic) {
-      return canRedeemMeal
-          ? 'لديك نقاط كافية للحصول على سلطة مجانية!'
-          : 'تبقّى $pointsNeeded نقطة للمكافأة التالية';
-    }
-    return canRedeemMeal
-        ? 'You have enough points for a Free Salad!'
-        : '$pointsNeeded pts to your next reward';
-  }
-
   /// Badge on a flash deal, for example "29% OFF".
   String percentOff(int percent) =>
       isArabic ? 'خصم $percent٪' : '$percent% OFF';
 
   String mealStampsProgress(int stamps, int needed) =>
       isArabic ? '$stamps من $needed وجبات' : '$stamps of $needed meals';
+
+  /// "Buy 6 meals, get the 7th free", with the number the admin set.
+  String mealCardRule(int meals) => isArabic
+      ? 'اشترِ $meals وجبات واحصل على التالية مجانًا'
+      : 'Buy $meals meals, get the next one free';
+
+  String freeDeliveryFrom(String amount) => isArabic
+      ? 'توصيل مجاني للطلبات من $amount'
+      : 'Free delivery on orders from $amount';
+
+  String freeItemFrom(String itemName, String amount) => isArabic
+      ? '$itemName مجانًا للطلبات من $amount'
+      : 'Free $itemName on orders from $amount';
+
+  String freeItemAdded(String itemName) => isArabic
+      ? 'أضفنا $itemName مجانًا إلى طلبك.'
+      : 'Free $itemName added to your order.';
+
+  String freeItemLabel(String itemName) =>
+      isArabic ? '$itemName (مجاني)' : '$itemName (free)';
+
+  String addForFreeDelivery(String amount) => isArabic
+      ? 'أضف $amount للحصول على توصيل مجاني.'
+      : 'Add $amount more for free delivery.';
 
   static AppLocalizations of(BuildContext context) =>
       Localizations.of<AppLocalizations>(context, AppLocalizations)!;
@@ -92,12 +75,20 @@ class AppLocalizations {
     // Added with the owner's September notes.
     'Flash Deals': 'العروض السريعة',
     'Boxes': 'البوكسات',
-    'Free Pepsi': 'ببسي مجاني',
-    'Free Salad': 'سلطة مجانية',
     'Free meal (meal card)': 'وجبة مجانية (بطاقة الوجبات)',
     'Meal card': 'بطاقة الوجبات',
-    'Buy 6 meals, get the 7th free': 'اشترِ 6 وجبات واحصل على السابعة مجانًا',
     'Use my free meal': 'استخدم وجبتي المجانية',
+    'Offers': 'العروض',
+    'Offers and promo code': 'العروض ورمز الخصم',
+    'Free': 'مجانًا',
+    'Your delivery is free.': 'التوصيل مجاني لهذا الطلب.',
+    'No offers apply to this order.': 'لا توجد عروض على هذا الطلب.',
+    'Keep my free meal for later': 'احتفظ بوجبتي المجانية لاحقًا',
+    'Your most expensive dish is free with the meal card.':
+        'أغلى طبق في طلبك مجاني ببطاقة الوجبات.',
+    'Your next order gets its most expensive dish free.':
+        'أغلى طبق في طلبك القادم سيكون مجانيًا.',
+    'You already chose your free meal.': 'لقد اخترت وجبتك المجانية بالفعل.',
     'You already chose a reward for your next order.':
         'لقد اخترت مكافأة لطلبك القادم بالفعل.',
     // Added with the UI/UX pass.
@@ -252,10 +243,6 @@ class AppLocalizations {
     'Card at handoff': 'بطاقة عند الاستلام',
     'This demo does not collect card details or take payment.':
         'هذا العرض لا يجمع بيانات البطاقة ولا يستقبل أي دفعة.',
-    'Sample balance; no account is connected.':
-        'رصيد تجريبي؛ لا يوجد حساب عميل مرتبط.',
-    'Delivery fee is not configured; the total excludes it.':
-        'رسوم التوصيل غير محددة في العرض؛ الإجمالي لا يشملها.',
     'Order summary': 'ملخص الطلب',
     'Create Demo Order': 'إنشاء طلب تجريبي',
     'Order placed successfully': 'تم إرسال الطلب بنجاح',
@@ -277,18 +264,8 @@ class AppLocalizations {
     'Mada card number': 'رقم بطاقة مدى',
     'MM / YY': 'الشهر / السنة',
     'CVV': 'رمز التحقق CVV',
-    'Loyalty Points': 'نقاط الولاء',
-    'Earn 1 point for every SAR 10 spent.':
-        'اكسب نقطة مقابل كل 10 ريالات تنفقها.',
-    '100 points redeemed': 'تم استبدال 100 نقطة',
-    '100 Points Redeemed': 'تم استبدال 100 نقطة',
-    'Redeem 100 points for SAR 10 off': 'استبدل 100 نقطة بخصم 10 ريالات',
-    'Earn 1 point for every SAR 10 once your order is completed.':
-        'اكسب نقطة واحدة مقابل كل 10 ريالات عند اكتمال طلبك.',
-    'Your points balance has changed. Please check your reward and try again.':
-        'تغيّر رصيد نقاطك. يُرجى مراجعة المكافأة والمحاولة مرة أخرى.',
-    'Sample balance; no customer account is connected.':
-        'رصيد نقاط تجريبي غير مرتبط بحساب عميل.',
+    'Your meal card has changed. Please check your free meal and try again.':
+        'تغيّرت بطاقة الوجبات. يُرجى مراجعة وجبتك المجانية والمحاولة مرة أخرى.',
     'Online payment demo': 'دفع إلكتروني تجريبي',
     'Card at handoff collects no card details. Online payment options are demos only; no real payment is processed. Do not enter real card details.':
         'الدفع بالبطاقة عند الاستلام لا يتطلب إدخال بيانات البطاقة. خيارات الدفع الإلكتروني تجريبية فقط ولا تُعالج أي دفعة حقيقية. لا تُدخل بيانات بطاقة حقيقية.',
@@ -397,13 +374,7 @@ class AppLocalizations {
     'VAT 15%': 'ضريبة القيمة المضافة 15%',
     'Total incl. VAT': 'الإجمالي شامل الضريبة',
     'Prices include 15% VAT.': 'الأسعار تشمل ضريبة القيمة المضافة 15%.',
-    'Your Rewards': 'مكافآتك',
     'DEMO': 'تجريبي',
-    'Sample points balance; not linked to a customer account.':
-        'رصيد نقاط تجريبي غير مرتبط بحساب عميل.',
-    'points': 'نقطة',
-    'Free Delivery': 'توصيل مجاني',
-    'Free Meal': 'وجبة مجانية',
     'Sandwiches': 'ساندويتشات',
     'Pizza': 'بيتزا',
     'Appetizers': 'مقبلات',

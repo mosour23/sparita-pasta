@@ -2,7 +2,7 @@
 ///
 /// Anonymous accounts need no email or password. Supabase saves the session on
 /// the device, so the same customer account (and its orders, reservations and
-/// loyalty points) is reused every time the app opens. It can be upgraded to
+/// meal card stamps) is reused every time the app opens. It can be upgraded to
 /// a permanent account later without losing that history.
 ///
 /// Only used when Supabase is configured. Demo mode never creates a session.

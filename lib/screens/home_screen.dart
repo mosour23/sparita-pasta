@@ -12,7 +12,7 @@ import '../widgets/category_chip_list.dart';
 import '../widgets/chef_picks_section.dart';
 import '../widgets/dish_card_skeleton.dart';
 import '../widgets/flash_deals_section.dart';
-import '../widgets/loyalty_points_card.dart';
+import '../widgets/offers_card.dart';
 import '../widgets/popular_item_card.dart';
 import '../widgets/section_header.dart';
 import 'restaurant_tab_shell.dart';
@@ -247,7 +247,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: AppSpacing.page),
-                  child: LoyaltyPointsCard(),
+                  child: OffersCard(),
                 ),
               ),
               const SliverToBoxAdapter(child: SizedBox(height: 40)),

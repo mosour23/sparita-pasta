@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/admin_repository.dart';
 import '../data/supabase_config.dart';
 import '../l10n/app_localizations.dart';
+import '../models/order_offers.dart';
 import '../models/reservation.dart';
 import '../models/restaurant_info.dart';
 import '../providers/branch_provider.dart';
@@ -384,7 +385,7 @@ class _AdminDashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ar = context.l10n.isArabic;
     return DefaultTabController(
-      length: 5,
+      length: 6,
       child: Scaffold(
         appBar: AppBar(
           title: Text(ar ? 'إدارة المطعم' : 'Restaurant admin'),
@@ -439,6 +440,10 @@ class _AdminDashboard extends StatelessWidget {
                 icon: const Icon(Icons.contact_phone_outlined),
                 text: ar ? 'التواصل والضريبة' : 'Contact & VAT',
               ),
+              Tab(
+                icon: const Icon(Icons.local_offer_outlined),
+                text: ar ? 'العروض' : 'Offers',
+              ),
             ],
           ),
         ),
@@ -460,6 +465,9 @@ class _AdminDashboard extends StatelessWidget {
                       : _AdminOnlyMessage(isArabic: ar),
                   isAdmin
                       ? _ContactSettingsTab(repository: repository)
+                      : _AdminOnlyMessage(isArabic: ar),
+                  isAdmin
+                      ? _OffersTab(repository: repository)
                       : _AdminOnlyMessage(isArabic: ar),
                 ],
               ),
@@ -2368,6 +2376,383 @@ class _ContactSettingsTabState extends State<_ContactSettingsTab> {
         labelText: label,
         hintText: hint,
         hintTextDirection: TextDirection.ltr,
+      ),
+      validator: validator,
+    ),
+  );
+}
+
+/// Admin -> Offers: the owner decides the delivery fee, free delivery, free
+/// items by order total and the meal card. These replaced loyalty points.
+class _OffersTab extends StatefulWidget {
+  const _OffersTab({required this.repository});
+  final AdminRepository repository;
+
+  @override
+  State<_OffersTab> createState() => _OffersTabState();
+}
+
+class _FreeItemRow {
+  _FreeItemRow({this.menuItemId, double? minOrder})
+    : minOrder = TextEditingController(
+        text: minOrder == null ? '' : _plainNumber(minOrder),
+      );
+
+  String? menuItemId;
+  final TextEditingController minOrder;
+}
+
+String _plainNumber(double value) => value == value.roundToDouble()
+    ? value.toStringAsFixed(0)
+    : value.toStringAsFixed(2);
+
+class _OffersTabState extends State<_OffersTab> {
+  final _formKey = GlobalKey<FormState>();
+  final _deliveryFee = TextEditingController();
+  final _freeDeliveryMin = TextEditingController();
+  final _mealCardMeals = TextEditingController();
+  final List<_FreeItemRow> _freeItems = [];
+  List<Map<String, dynamic>> _menu = const [];
+  bool _mealCardEnabled = true;
+  bool _saving = false;
+  late Future<bool> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  /// True when the database has the offer settings.
+  void _load() {
+    _future =
+        Future.wait([
+          widget.repository.restaurantInfo(),
+          widget.repository.menuItems(),
+        ]).then((results) {
+          final row = results[0] as Map<String, dynamic>?;
+          _menu = results[1] as List<Map<String, dynamic>>;
+          if (row == null || !row.containsKey('free_item_offers')) {
+            return false;
+          }
+          _fill(OrderOffers.fromMap(row));
+          return true;
+        });
+  }
+
+  void _reload() => setState(() {
+    _load();
+  });
+
+  void _fill(OrderOffers offers) {
+    _deliveryFee.text = _plainNumber(offers.deliveryFee);
+    _freeDeliveryMin.text = offers.freeDeliveryMin == null
+        ? ''
+        : _plainNumber(offers.freeDeliveryMin!);
+    _mealCardMeals.text = '${offers.mealCardMeals}';
+    _mealCardEnabled = offers.mealCardEnabled;
+    for (final row in _freeItems) {
+      row.minOrder.dispose();
+    }
+    _freeItems
+      ..clear()
+      ..addAll(
+        offers.sortedFreeItems.map(
+          (offer) => _FreeItemRow(
+            menuItemId: offer.menuItemId,
+            minOrder: offer.minOrder,
+          ),
+        ),
+      );
+  }
+
+  @override
+  void dispose() {
+    _deliveryFee.dispose();
+    _freeDeliveryMin.dispose();
+    _mealCardMeals.dispose();
+    for (final row in _freeItems) {
+      row.minOrder.dispose();
+    }
+    super.dispose();
+  }
+
+  double? _amount(String text) =>
+      double.tryParse(text.trim().replaceAll(',', '.'));
+
+  String? _validateAmount(String? value, bool ar, {bool optional = false}) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) {
+      return optional
+          ? null
+          : (ar ? 'أدخل مبلغًا، أو 0.' : 'Enter an amount, or 0.');
+    }
+    final amount = _amount(text);
+    if (amount == null || amount < 0) {
+      return ar ? 'أدخل مبلغًا صحيحًا بالريال.' : 'Enter an amount in SAR.';
+    }
+    return null;
+  }
+
+  String? _validateMinOrder(String? value, bool ar) {
+    final amount = _amount(value ?? '');
+    return amount == null || amount <= 0
+        ? (ar ? 'أدخل قيمة الطلب بالريال.' : 'Enter the order total in SAR.')
+        : null;
+  }
+
+  String? _validateMeals(String? value, bool ar) {
+    if (!_mealCardEnabled) return null;
+    final meals = int.tryParse(value?.trim() ?? '');
+    const min = OrderOffers.minMealCardMeals;
+    const max = OrderOffers.maxMealCardMeals;
+    return meals == null || meals < min || meals > max
+        ? (ar
+              ? 'أدخل رقمًا من $min إلى $max.'
+              : 'Enter a number from $min to $max.')
+        : null;
+  }
+
+  Future<void> _save() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final offers = OrderOffers(
+      deliveryFee: _amount(_deliveryFee.text) ?? 0,
+      freeDeliveryMin: _freeDeliveryMin.text.trim().isEmpty
+          ? null
+          : _amount(_freeDeliveryMin.text),
+      freeItems: [
+        for (final row in _freeItems)
+          FreeItemOffer(
+            menuItemId: row.menuItemId!,
+            minOrder: _amount(row.minOrder.text)!,
+          ),
+      ],
+      mealCardEnabled: _mealCardEnabled,
+      mealCardMeals:
+          int.tryParse(_mealCardMeals.text.trim()) ??
+          const OrderOffers().mealCardMeals,
+    );
+    final infoProvider = context.read<RestaurantInfoProvider?>();
+    final messenger = ScaffoldMessenger.of(context);
+    final ar = context.l10n.isArabic;
+    setState(() => _saving = true);
+    try {
+      await widget.repository.saveOffers(offers);
+      infoProvider?.updateOffers(offers);
+      messenger.showSnackBar(
+        SnackBar(content: Text(ar ? 'تم حفظ العروض.' : 'Offers saved.')),
+      );
+    } catch (error) {
+      if (mounted) _showError(context, error);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  String _menuName(Map<String, dynamic> row, bool ar) {
+    final arabic = (row['name_ar'] as String?)?.trim() ?? '';
+    return ar && arabic.isNotEmpty ? arabic : '${row['name_en'] ?? row['id']}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = context.l10n.isArabic;
+    final textTheme = Theme.of(context).textTheme;
+    return FutureBuilder<bool>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return _ErrorPanel(error: snapshot.error!, onRetry: _reload);
+        }
+        if (snapshot.data != true) {
+          return _EmptyPanel(
+            icon: Icons.local_offer_outlined,
+            title: ar
+                ? 'إعدادات العروض غير موجودة'
+                : 'Offer settings not found',
+            message: ar
+                ? 'شغّل ملف العروض الجديد في قاعدة البيانات أولًا (راجع supabase/README.md).'
+                : 'Run the new offers migration on the database first (see supabase/README.md).',
+            onRefresh: _reload,
+          );
+        }
+        return Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                ar
+                    ? 'يرى العملاء هذه العروض في الصفحة الرئيسية وعند الدفع.'
+                    : 'Customers see these offers on Home and at checkout.',
+                style: textTheme.bodySmall,
+              ),
+              const SizedBox(height: 16),
+              Text(ar ? 'التوصيل' : 'Delivery', style: textTheme.titleMedium),
+              const SizedBox(height: 8),
+              _amountField(
+                _deliveryFee,
+                ar ? 'رسوم التوصيل (ر.س)' : 'Delivery fee (SAR)',
+                validator: (v) => _validateAmount(v, ar),
+              ),
+              _amountField(
+                _freeDeliveryMin,
+                ar ? 'توصيل مجاني من (ر.س)' : 'Free delivery from (SAR)',
+                helperText: ar
+                    ? 'اتركه فارغًا لإيقاف التوصيل المجاني.'
+                    : 'Leave empty to turn free delivery off.',
+                validator: (v) => _validateAmount(v, ar, optional: true),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                ar ? 'أصناف مجانية' : 'Free items',
+                style: textTheme.titleMedium,
+              ),
+              Text(
+                ar
+                    ? 'يُضاف الصنف مجانًا عندما يصل الطلب إلى المبلغ.'
+                    : 'The item is added free when the order reaches the total.',
+                style: textTheme.bodySmall,
+              ),
+              const SizedBox(height: 8),
+              for (int i = 0; i < _freeItems.length; i++)
+                _freeItemCard(_freeItems[i], i, ar),
+              if (_freeItems.length < OrderOffers.maxFreeItems)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: () => setState(() {
+                      _freeItems.add(_FreeItemRow());
+                    }),
+                    icon: const Icon(Icons.add),
+                    label: Text(ar ? 'أضف صنفًا مجانيًا' : 'Add a free item'),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(ar ? 'بطاقة الوجبات' : 'Meal card'),
+                subtitle: Text(
+                  ar
+                      ? 'كل طلب مكتمل يضيف ختمًا، ثم يكون أغلى طبق مجانيًا.'
+                      : 'Each completed order adds a stamp, then the most expensive dish is free.',
+                ),
+                value: _mealCardEnabled,
+                onChanged: (value) => setState(() {
+                  _mealCardEnabled = value;
+                }),
+              ),
+              if (_mealCardEnabled)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: TextFormField(
+                    controller: _mealCardMeals,
+                    keyboardType: TextInputType.number,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    decoration: InputDecoration(
+                      labelText: ar
+                          ? 'عدد الوجبات قبل الوجبة المجانية'
+                          : 'Meals before the free one',
+                    ),
+                    validator: (v) => _validateMeals(v, ar),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: _saving ? null : _save,
+                icon: _saving
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.save_outlined),
+                label: Text(ar ? 'حفظ العروض' : 'Save offers'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _freeItemCard(_FreeItemRow row, int index, bool ar) {
+    final hasItem = _menu.any((item) => item['id'] == row.menuItemId);
+    return Card(
+      key: ObjectKey(row),
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 4, 4),
+        child: Column(
+          children: [
+            DropdownButtonFormField<String>(
+              initialValue: hasItem ? row.menuItemId : null,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: ar ? 'الصنف' : 'Item'),
+              items: [
+                for (final item in _menu)
+                  DropdownMenuItem(
+                    value: item['id'] as String,
+                    child: Text(
+                      _menuName(item, ar),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: (value) => row.menuItemId = value,
+              validator: (value) =>
+                  value == null ? (ar ? 'اختر صنفًا.' : 'Pick an item.') : null,
+            ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: row.minOrder,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    decoration: InputDecoration(
+                      labelText: ar
+                          ? 'عندما يصل الطلب إلى (ر.س)'
+                          : 'When the order reaches (SAR)',
+                    ),
+                    validator: (v) => _validateMinOrder(v, ar),
+                  ),
+                ),
+                IconButton(
+                  tooltip: ar ? 'إزالة' : 'Remove',
+                  onPressed: () => setState(() {
+                    _freeItems.removeAt(index).minOrder.dispose();
+                  }),
+                  icon: const Icon(Icons.delete_outline),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _amountField(
+    TextEditingController controller,
+    String label, {
+    required FormFieldValidator<String> validator,
+    String? helperText,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextFormField(
+      controller: controller,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      decoration: InputDecoration(
+        labelText: label,
+        helperText: helperText,
+        helperMaxLines: 2,
       ),
       validator: validator,
     ),
