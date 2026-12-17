@@ -11,7 +11,9 @@ import '../data/supabase_config.dart';
 import '../l10n/app_localizations.dart';
 import '../models/order_offers.dart';
 import '../models/reservation.dart';
+import '../models/delivery_app_link.dart';
 import '../models/restaurant_info.dart';
+import '../models/restaurant_table.dart';
 import '../providers/branch_provider.dart';
 import '../providers/catalog_provider.dart';
 import '../providers/restaurant_info_provider.dart';
@@ -19,6 +21,7 @@ import '../theme/app_colors.dart';
 import '../utils/saudi_formatters.dart';
 import '../utils/vat.dart';
 import '../widgets/food_item_image.dart';
+import '../widgets/table_map.dart';
 
 void _disposeAfterDialog(Iterable<TextEditingController> controllers) {
   Future<void>.delayed(const Duration(milliseconds: 500), () {
@@ -385,7 +388,7 @@ class _AdminDashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ar = context.l10n.isArabic;
     return DefaultTabController(
-      length: 6,
+      length: 7,
       child: Scaffold(
         appBar: AppBar(
           title: Text(ar ? 'إدارة المطعم' : 'Restaurant admin'),
@@ -437,6 +440,10 @@ class _AdminDashboard extends StatelessWidget {
                 text: 'Reservations',
               ),
               Tab(
+                icon: const Icon(Icons.table_restaurant_rounded),
+                text: ar ? 'الطاولات' : 'Tables',
+              ),
+              Tab(
                 icon: const Icon(Icons.contact_phone_outlined),
                 text: ar ? 'التواصل والضريبة' : 'Contact & VAT',
               ),
@@ -462,6 +469,9 @@ class _AdminDashboard extends StatelessWidget {
                       : _AdminOnlyMessage(isArabic: ar),
                   isAdmin
                       ? _ReservationsTab(repository: repository)
+                      : _AdminOnlyMessage(isArabic: ar),
+                  isAdmin
+                      ? _TablesTab(repository: repository)
                       : _AdminOnlyMessage(isArabic: ar),
                   isAdmin
                       ? _ContactSettingsTab(repository: repository)
@@ -935,19 +945,37 @@ class _ReservationsTabState extends State<_ReservationsTab> {
                         ],
                       ),
                       const SizedBox(height: 14),
-                      Chip(
-                        avatar: Icon(
-                          familySection
-                              ? Icons.family_restroom_rounded
-                              : Icons.table_restaurant_rounded,
-                          size: 17,
-                        ),
-                        label: Text(
-                          familySection
-                              ? 'Family Section · Privacy'
-                              : 'Standard seating',
-                        ),
-                        visualDensity: VisualDensity.compact,
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          Chip(
+                            avatar: Icon(
+                              familySection
+                                  ? Icons.family_restroom_rounded
+                                  : Icons.table_restaurant_rounded,
+                              size: 17,
+                            ),
+                            label: Text(
+                              familySection
+                                  ? 'Family Section · Privacy'
+                                  : 'Standard seating',
+                            ),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          Chip(
+                            avatar: const Icon(
+                              Icons.event_seat_outlined,
+                              size: 17,
+                            ),
+                            label: Text(
+                              reservation.tableNumber == null
+                                  ? 'Restaurant picks the table'
+                                  : 'Table ${reservation.tableNumber}',
+                            ),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
@@ -2160,8 +2188,29 @@ class _ContactSettingsTab extends StatefulWidget {
   State<_ContactSettingsTab> createState() => _ContactSettingsTabState();
 }
 
+class _DeliveryAppRow {
+  _DeliveryAppRow(DeliveryAppLink app)
+    : name = TextEditingController(text: app.name),
+      url = TextEditingController(text: app.url),
+      enabled = app.enabled;
+
+  final TextEditingController name;
+  final TextEditingController url;
+  bool enabled;
+
+  DeliveryAppLink toLink() =>
+      DeliveryAppLink(name: name.text, url: url.text, enabled: enabled);
+
+  void dispose() {
+    name.dispose();
+    url.dispose();
+  }
+}
+
 class _ContactSettingsTabState extends State<_ContactSettingsTab> {
   final _formKey = GlobalKey<FormState>();
+  final List<_DeliveryAppRow> _apps = [];
+  bool _deliveryAppsSupported = true;
   final _whatsapp = TextEditingController();
   final _instagram = TextEditingController();
   final _snapchat = TextEditingController();
@@ -2195,6 +2244,21 @@ class _ContactSettingsTabState extends State<_ContactSettingsTab> {
     _snapchat.text = info.snapchatUrl;
     _tiktok.text = info.tiktokUrl;
     _vatNumber.text = info.vatNumber;
+    _disposeLater(List.of(_apps));
+    _apps
+      ..clear()
+      ..addAll(info.deliveryApps.map(_DeliveryAppRow.new));
+    _deliveryAppsSupported = info.deliveryAppsSupported;
+  }
+
+  /// Fields may still use these controllers until the next frame.
+  void _disposeLater(List<_DeliveryAppRow> rows) {
+    if (rows.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final row in rows) {
+        row.dispose();
+      }
+    });
   }
 
   @override
@@ -2208,7 +2272,125 @@ class _ContactSettingsTabState extends State<_ContactSettingsTab> {
     ]) {
       controller.dispose();
     }
+    for (final row in _apps) {
+      row.dispose();
+    }
     super.dispose();
+  }
+
+  String? _validateAppName(String? value, bool ar) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return ar ? 'مطلوب' : 'Required';
+    if (text.length > DeliveryAppLink.maxNameLength) {
+      return ar
+          ? 'الاسم أطول من ${DeliveryAppLink.maxNameLength} حرفًا.'
+          : 'Keep the name under ${DeliveryAppLink.maxNameLength} letters.';
+    }
+    return null;
+  }
+
+  String? _validateAppLink(String? value, bool ar) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return ar ? 'مطلوب' : 'Required';
+    return _validateLink(text, ar);
+  }
+
+  List<Widget> _deliveryAppFields(BuildContext context, bool ar) {
+    final textTheme = Theme.of(context).textTheme;
+    return [
+      const SizedBox(height: 8),
+      Text(
+        ar ? 'تطبيقات التوصيل' : 'Delivery apps',
+        style: textTheme.titleSmall,
+      ),
+      const SizedBox(height: 4),
+      Text(
+        _deliveryAppsSupported
+            ? (ar
+                  ? 'تظهر في الصفحة الرئيسية زر لكل تطبيق مفعّل. ضع الرابط الكامل لصفحة المطعم داخل التطبيق.'
+                  : 'Home shows a button for each app that is on. Use the full link to the restaurant\'s page in the app.')
+            : (ar
+                  ? 'شغّل ملف الطاولات وتطبيقات التوصيل في قاعدة البيانات لإضافة تطبيقات التوصيل (راجع supabase/README.md).'
+                  : 'Run the tables and delivery apps migration on the database to add delivery apps (see supabase/README.md).'),
+        style: textTheme.bodySmall,
+      ),
+      const SizedBox(height: 8),
+      if (_deliveryAppsSupported) ...[
+        for (final (index, app) in _apps.indexed)
+          Card(
+            key: ObjectKey(app),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 4, 4),
+              child: Column(
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: app.name,
+                          autovalidateMode: AutovalidateMode.onUserInteraction,
+                          decoration: InputDecoration(
+                            labelText: ar ? 'اسم التطبيق' : 'App name',
+                            hintText: ar ? 'مثل جاهز' : 'Such as Jahez',
+                          ),
+                          validator: (v) => _validateAppName(v, ar),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: ar ? 'إزالة التطبيق' : 'Remove app',
+                        onPressed: () => setState(() {
+                          _disposeLater([_apps.removeAt(index)]);
+                        }),
+                        icon: const Icon(Icons.delete_outline_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: TextFormField(
+                      controller: app.url,
+                      keyboardType: TextInputType.url,
+                      textDirection: TextDirection.ltr,
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      decoration: InputDecoration(
+                        labelText: ar
+                            ? 'رابط المطعم في التطبيق'
+                            : 'Restaurant link in the app',
+                        hintText: 'https://...',
+                        hintTextDirection: TextDirection.ltr,
+                      ),
+                      validator: (v) => _validateAppLink(v, ar),
+                    ),
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: const EdgeInsetsDirectional.only(end: 8),
+                    value: app.enabled,
+                    onChanged: (value) => setState(() => app.enabled = value),
+                    title: Text(ar ? 'يظهر في الرئيسية' : 'Shown on Home'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: _apps.length >= DeliveryAppLink.maxApps
+                ? null
+                : () => setState(() {
+                    _apps.add(
+                      _DeliveryAppRow(const DeliveryAppLink(name: '', url: '')),
+                    );
+                  }),
+            icon: const Icon(Icons.add_rounded),
+            label: Text(ar ? 'إضافة تطبيق توصيل' : 'Add a delivery app'),
+          ),
+        ),
+      ],
+      const SizedBox(height: 8),
+    ];
   }
 
   String? _validateWhatsapp(String? value, bool ar) {
@@ -2250,6 +2432,8 @@ class _ContactSettingsTabState extends State<_ContactSettingsTab> {
       snapchatUrl: _snapchat.text.trim(),
       tiktokUrl: _tiktok.text.trim(),
       vatNumber: _vatNumber.text.trim(),
+      deliveryApps: [for (final app in _apps) app.toLink()],
+      deliveryAppsSupported: _deliveryAppsSupported,
     );
     final infoProvider = context.read<RestaurantInfoProvider?>();
     final messenger = ScaffoldMessenger.of(context);
@@ -2335,6 +2519,7 @@ class _ContactSettingsTabState extends State<_ContactSettingsTab> {
                 keyboardType: TextInputType.number,
                 validator: (v) => _validateVat(v, ar),
               ),
+              ..._deliveryAppFields(context, ar),
               Text(
                 ar
                     ? 'روابط خرائط جوجل لكل فرع تُعدَّل من تبويب الفروع.'
@@ -2380,6 +2565,446 @@ class _ContactSettingsTabState extends State<_ContactSettingsTab> {
       validator: validator,
     ),
   );
+}
+
+/// Admin -> Tables: the owner lays out each branch's dining room. Customers
+/// see the free tables on a map when they book.
+class _TablesTab extends StatefulWidget {
+  const _TablesTab({required this.repository});
+  final AdminRepository repository;
+
+  @override
+  State<_TablesTab> createState() => _TablesTabState();
+}
+
+class _TablesTabState extends State<_TablesTab> {
+  String? _branchId;
+  Future<List<RestaurantTable>>? _future;
+  String? _futureBranchId;
+
+  void _load(String branchId) {
+    _futureBranchId = branchId;
+    _future = widget.repository.tables(branchId, includeInactive: true);
+  }
+
+  void _reload() => setState(() {
+    final branchId = _futureBranchId;
+    if (branchId != null) _load(branchId);
+  });
+
+  Future<void> _edit(
+    String branchId,
+    List<RestaurantTable> tables, {
+    RestaurantTable? table,
+    int? row,
+    int? column,
+  }) async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => _TableDialog(
+        repository: widget.repository,
+        branchId: branchId,
+        others: tables.where((other) => other.id != table?.id).toList(),
+        table: table,
+        row: row,
+        column: column,
+      ),
+    );
+    if (saved == true && mounted) _reload();
+  }
+
+  Future<void> _delete(RestaurantTable table) async {
+    final ar = context.l10n.isArabic;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        scrollable: true,
+        title: Text(
+          ar ? 'حذف الطاولة ${table.number}؟' : 'Delete table ${table.number}?',
+        ),
+        content: Text(
+          ar
+              ? 'تبقى حجوزات هذه الطاولة بموعدها، لكن بدون رقم طاولة. لإخفائها مؤقتًا أوقفها بدل حذفها.'
+              : 'Bookings for this table keep their date and time but lose the table. To hide it for a while, switch it off instead.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(ar ? 'إلغاء' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(ar ? 'حذف' : 'Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await widget.repository.deleteTable(table.id);
+    } catch (error) {
+      if (mounted) _showError(context, error);
+    }
+    if (mounted) _reload();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = context.l10n.isArabic;
+    final branches = context.watch<BranchProvider>().branches;
+    if (branches.isEmpty) {
+      return Center(
+        child: Text(
+          ar ? 'لا توجد فروع مفعلة.' : 'No active branches are available.',
+        ),
+      );
+    }
+    final branchId = branches
+        .firstWhere(
+          (branch) => branch.id == _branchId,
+          orElse: () => branches.first,
+        )
+        .id;
+    if (_future == null || _futureBranchId != branchId) _load(branchId);
+    return FutureBuilder<List<RestaurantTable>>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          final error = snapshot.error!;
+          final missing =
+              error is PostgrestException &&
+              error.message.contains('restaurant_tables');
+          if (missing) {
+            return _EmptyPanel(
+              icon: Icons.table_restaurant_outlined,
+              title: ar ? 'الطاولات غير جاهزة' : 'Tables not set up',
+              message: ar
+                  ? 'شغّل ملف الطاولات وتطبيقات التوصيل في قاعدة البيانات أولًا (راجع supabase/README.md).'
+                  : 'Run the tables and delivery apps migration on the database first (see supabase/README.md).',
+              onRefresh: _reload,
+            );
+          }
+          return _ErrorPanel(error: error, onRetry: _reload);
+        }
+        final tables = snapshot.data ?? const <RestaurantTable>[];
+        final lastRow = tables.fold<int>(
+          -1,
+          (last, table) => table.row > last ? table.row : last,
+        );
+        final textTheme = Theme.of(context).textTheme;
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              ar
+                  ? 'رتّب طاولات الصالة. يرى العميل الطاولات المتاحة على الخريطة عند الحجز. اضغط على مربع فارغ لإضافة طاولة فيه، أو على طاولة لتعديلها.'
+                  : 'Lay out your dining room. Customers see the free tables on this map when they book. Tap an empty square to add a table there, or a table to change it.',
+              style: textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            if (branches.length > 1) ...[
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                initialValue: branchId,
+                decoration: InputDecoration(
+                  labelText: ar ? 'الفرع' : 'Branch',
+                  prefixIcon: const Icon(Icons.storefront_outlined),
+                ),
+                items: [
+                  for (final branch in branches)
+                    DropdownMenuItem(
+                      value: branch.id,
+                      child: Text(
+                        context.l10n.text(branch.localizedName(ar)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: (id) {
+                  if (id != null) setState(() => _branchId = id);
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
+            TableMap(
+              tables: tables,
+              minRows: (lastRow + 2).clamp(4, RestaurantTable.mapRows),
+              spotOf: (table) =>
+                  table.isActive ? TableSpot.free : TableSpot.off,
+              labelOf: (table) => [
+                context.l10n.tableSummary(table.number, table.seats),
+                if (!table.isActive) ar ? 'موقفة' : 'off',
+              ].join(', '),
+              onTableTap: (table) => _edit(branchId, tables, table: table),
+              onEmptyTap: (row, column) =>
+                  _edit(branchId, tables, row: row, column: column),
+              emptyTapLabel: ar ? 'إضافة طاولة هنا' : 'Add a table here',
+            ),
+            const SizedBox(height: 8),
+            TableMapLegend(
+              entries: [
+                (TableSpot.free, ar ? 'تظهر للعملاء' : 'Shown to customers'),
+                (TableSpot.off, ar ? 'موقفة' : 'Switched off'),
+              ],
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: () => _edit(branchId, tables),
+              icon: const Icon(Icons.add_rounded),
+              label: Text(ar ? 'إضافة طاولة' : 'Add a table'),
+            ),
+            const SizedBox(height: 12),
+            if (tables.isEmpty)
+              Text(
+                ar
+                    ? 'لا توجد طاولات بعد. حتى تضيف طاولة، يحجز العملاء بدون خريطة ويختار المطعم الطاولة.'
+                    : 'No tables yet. Until you add one, customers book without a map and the restaurant picks the table.',
+                style: textTheme.bodySmall,
+              ),
+            for (final table in tables)
+              Card(
+                child: ListTile(
+                  leading: Icon(
+                    table.isFamily
+                        ? Icons.family_restroom_rounded
+                        : Icons.table_restaurant_rounded,
+                  ),
+                  title: Text(context.l10n.tableNumber(table.number)),
+                  subtitle: Text(
+                    [
+                      context.l10n.tableSeats(table.seats),
+                      if (table.isFamily)
+                        ar ? 'قسم العائلات' : 'Family section',
+                      if (!table.isActive) ar ? 'موقفة' : 'Switched off',
+                    ].join(' · '),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: ar ? 'تعديل' : 'Edit',
+                        onPressed: () => _edit(branchId, tables, table: table),
+                        icon: const Icon(Icons.edit_outlined),
+                      ),
+                      IconButton(
+                        tooltip: ar ? 'حذف' : 'Delete',
+                        onPressed: () => _delete(table),
+                        icon: const Icon(Icons.delete_outline_rounded),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _TableDialog extends StatefulWidget {
+  const _TableDialog({
+    required this.repository,
+    required this.branchId,
+    required this.others,
+    this.table,
+    this.row,
+    this.column,
+  });
+
+  final AdminRepository repository;
+  final String branchId;
+
+  /// The branch's other tables, to keep numbers and places unique.
+  final List<RestaurantTable> others;
+  final RestaurantTable? table;
+  final int? row;
+  final int? column;
+
+  @override
+  State<_TableDialog> createState() => _TableDialogState();
+}
+
+class _TableDialogState extends State<_TableDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final _number = TextEditingController(
+    text: '${widget.table?.number ?? _nextNumber()}',
+  );
+  late final _seats = TextEditingController(
+    text: '${widget.table?.seats ?? 4}',
+  );
+  late final _row = TextEditingController(
+    text: '${(widget.table?.row ?? widget.row ?? _freePlace().$1) + 1}',
+  );
+  late final _column = TextEditingController(
+    text: '${(widget.table?.column ?? widget.column ?? _freePlace().$2) + 1}',
+  );
+  late bool _family = widget.table?.isFamily ?? false;
+  late bool _active = widget.table?.isActive ?? true;
+  bool _saving = false;
+
+  int _nextNumber() =>
+      widget.others.fold<int>(0, (top, t) => t.number > top ? t.number : top) +
+      1;
+
+  /// The first empty place, row by row.
+  (int, int) _freePlace() {
+    final used = {for (final t in widget.others) (t.row, t.column)};
+    for (var row = 0; row < RestaurantTable.mapRows; row++) {
+      for (var column = 0; column < RestaurantTable.mapColumns; column++) {
+        if (!used.contains((row, column))) return (row, column);
+      }
+    }
+    return (0, 0);
+  }
+
+  @override
+  void dispose() {
+    for (final controller in [_number, _seats, _row, _column]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  String? _wholeNumber(String? value, int min, int max, bool ar) {
+    final number = int.tryParse(value?.trim() ?? '');
+    if (number == null || number < min || number > max) {
+      return ar
+          ? 'أدخل رقمًا من $min إلى $max.'
+          : 'Enter a number from $min to $max.';
+    }
+    return null;
+  }
+
+  Future<void> _save() async {
+    final ar = context.l10n.isArabic;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    final number = int.parse(_number.text.trim());
+    final row = int.parse(_row.text.trim()) - 1;
+    final column = int.parse(_column.text.trim()) - 1;
+    final messenger = ScaffoldMessenger.of(context);
+    String? problem;
+    if (widget.others.any((t) => t.number == number)) {
+      problem = ar
+          ? 'يوجد طاولة بالرقم $number في هذا الفرع.'
+          : 'This branch already has a table $number.';
+    } else if (widget.others.any((t) => t.row == row && t.column == column)) {
+      problem = ar
+          ? 'هذا المكان فيه طاولة أخرى. اختر صفًا أو عمودًا آخر.'
+          : 'Another table is in that place. Choose another row or column.';
+    }
+    if (problem != null) {
+      messenger.showSnackBar(SnackBar(content: Text(problem)));
+      return;
+    }
+    final table = RestaurantTable(
+      id: widget.table?.id ?? '',
+      branchId: widget.branchId,
+      number: number,
+      seats: int.parse(_seats.text.trim()),
+      row: row,
+      column: column,
+      isFamily: _family,
+      isActive: _active,
+    );
+    setState(() => _saving = true);
+    try {
+      await widget.repository.saveTable(table, id: widget.table?.id);
+      if (mounted) Navigator.pop(context, true);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _saving = false);
+        _showError(context, error);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = context.l10n.isArabic;
+    Widget numberField(
+      TextEditingController controller,
+      String label,
+      int min,
+      int max,
+    ) => Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextFormField(
+        controller: controller,
+        keyboardType: TextInputType.number,
+        decoration: InputDecoration(labelText: label),
+        validator: (value) => _wholeNumber(value, min, max, ar),
+      ),
+    );
+    return AlertDialog(
+      scrollable: true,
+      title: Text(
+        widget.table == null
+            ? (ar ? 'إضافة طاولة' : 'Add a table')
+            : (ar
+                  ? 'تعديل الطاولة ${widget.table!.number}'
+                  : 'Edit table ${widget.table!.number}'),
+      ),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            numberField(
+              _number,
+              ar ? 'رقم الطاولة' : 'Table number',
+              1,
+              RestaurantTable.maxNumber,
+            ),
+            numberField(
+              _seats,
+              ar ? 'عدد المقاعد' : 'Seats',
+              1,
+              RestaurantTable.maxSeats,
+            ),
+            numberField(
+              _row,
+              ar ? 'الصف على الخريطة' : 'Row on the map',
+              1,
+              RestaurantTable.mapRows,
+            ),
+            numberField(
+              _column,
+              ar ? 'العمود على الخريطة' : 'Column on the map',
+              1,
+              RestaurantTable.mapColumns,
+            ),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              value: _family,
+              onChanged: (value) => setState(() => _family = value),
+              title: Text(ar ? 'قسم العائلات' : 'Family section'),
+            ),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              value: _active,
+              onChanged: (value) => setState(() => _active = value),
+              title: Text(ar ? 'تظهر للعملاء' : 'Shown to customers'),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context, false),
+          child: Text(ar ? 'إلغاء' : 'Cancel'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: Text(ar ? 'حفظ الطاولة' : 'Save table'),
+        ),
+      ],
+    );
+  }
 }
 
 /// Admin -> Offers: the owner decides the delivery fee, free delivery, free

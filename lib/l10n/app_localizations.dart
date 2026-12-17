@@ -65,6 +65,31 @@ class AppLocalizations {
       ? 'أضف $amount للحصول على توصيل مجاني.'
       : 'Add $amount more for free delivery.';
 
+  /// "Table 3".
+  String tableNumber(int number) =>
+      isArabic ? 'طاولة $number' : 'Table $number';
+
+  /// "4 seats", with Arabic number forms.
+  String tableSeats(int seats) {
+    if (!isArabic) return seats == 1 ? '1 seat' : '$seats seats';
+    if (seats == 1) return 'مقعد واحد';
+    if (seats == 2) return 'مقعدان';
+    if (seats <= 10) return '$seats مقاعد';
+    return '$seats مقعدًا';
+  }
+
+  /// "Table 3 · 4 seats".
+  String tableSummary(int number, int seats) =>
+      '${tableNumber(number)} · ${tableSeats(seats)}';
+
+  String tableTooSmall(int seats) => isArabic
+      ? 'هذه الطاولة تتسع لـ ${tableSeats(seats)} فقط. اختر طاولة أكبر.'
+      : 'This table has ${tableSeats(seats)}. Please choose a bigger one.';
+
+  /// The Home button for a delivery app, for example "Order on Jahez".
+  String orderOnApp(String appName) =>
+      isArabic ? 'اطلب عبر $appName' : 'Order on $appName';
+
   static AppLocalizations of(BuildContext context) =>
       Localizations.of<AppLocalizations>(context, AppLocalizations)!;
 
@@ -119,6 +144,32 @@ class AppLocalizations {
     'FLASH': 'عرض سريع',
     'Family Section': 'قسم العائلات',
     'Family Section (Privacy)': 'قسم العائلات (خصوصية)',
+    'Your table': 'طاولتك',
+    'Let the restaurant choose': 'يختارها المطعم',
+    'Pick on the map': 'اختر من الخريطة',
+    'The restaurant will choose a table for you.':
+        'سيختار المطعم طاولة مناسبة لك.',
+    'Tap a free table to choose it.': 'اضغط على طاولة متاحة لاختيارها.',
+    'Available': 'متاحة',
+    'Your pick': 'اختيارك',
+    'Booked': 'محجوزة',
+    'Not suitable': 'غير مناسبة',
+    'This table is booked at that time. Please choose another one.':
+        'هذه الطاولة محجوزة في هذا الوقت. اختر طاولة أخرى.',
+    'Please choose a table in the family section.':
+        'اختر طاولة في قسم العائلات.',
+    'Family section tables show the family icon.':
+        'طاولات قسم العائلات عليها رمز العائلة.',
+    'Your table no longer fits this booking, so it was cleared. Please pick another one.':
+        'لم تعد الطاولة المختارة مناسبة لهذا الحجز، فأزلناها. اختر طاولة أخرى.',
+    'Checking which tables are free…': 'نتحقق من الطاولات المتاحة…',
+    'That table was just booked for this time. Please choose another table.':
+        'حُجزت هذه الطاولة للتو في هذا الوقت. اختر طاولة أخرى.',
+    'That table is too small for your party. Please choose a bigger table.':
+        'هذه الطاولة صغيرة على عدد ضيوفك. اختر طاولة أكبر.',
+    'That table is not available. Please choose another table.':
+        'هذه الطاولة غير متاحة. اختر طاولة أخرى.',
+    'Also on delivery apps': 'متوفرون أيضًا في تطبيقات التوصيل',
     'Flash Deals & Offers': 'العروض السريعة',
     'Fresh pasta & pizza in Hail': 'باستا وبيتزا طازجة في حائل',
     'Increase quantity': 'زيادة الكمية',

@@ -10,6 +10,7 @@ import '../theme/app_theme.dart';
 import '../utils/saudi_formatters.dart';
 import '../widgets/category_chip_list.dart';
 import '../widgets/chef_picks_section.dart';
+import '../widgets/delivery_apps_section.dart';
 import '../widgets/dish_card_skeleton.dart';
 import '../widgets/flash_deals_section.dart';
 import '../widgets/offers_card.dart';
@@ -164,6 +165,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: _ReservationShortcut(
                     onTap: () =>
                         openTabOrRoute(context, AppTab.reserve, '/reservation'),
+                  ),
+                ),
+              ),
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: AppSpacing.page),
+                  child: DeliveryAppsSection(
+                    padding: EdgeInsets.only(top: AppSpacing.md),
                   ),
                 ),
               ),
