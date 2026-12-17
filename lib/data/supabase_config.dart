@@ -75,7 +75,7 @@ class SupabaseConfig {
   @visibleForTesting
   static ReservationService? debugReservationServiceOverride;
 
-  /// Reads real loyalty points, or null in demo mode.
+  /// Reads real meal card stamps, or null in demo mode.
   static LoyaltyService? get loyaltyService {
     final override = debugLoyaltyServiceOverride;
     if (override != null) return override;
@@ -87,7 +87,7 @@ class SupabaseConfig {
     );
   }
 
-  /// Lets tests check connected loyalty points without a Supabase project.
+  /// Lets tests check connected meal card stamps without a Supabase project.
   @visibleForTesting
   static LoyaltyService? debugLoyaltyServiceOverride;
 

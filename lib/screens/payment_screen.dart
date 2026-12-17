@@ -360,7 +360,9 @@ Future<void> completeLocalDemoOrder(
   if (!context.mounted) return;
 
   context.read<CartProvider>().clear();
-  context.read<LoyaltyProvider>().clearRedeemedReward();
+  context.read<LoyaltyProvider>()
+    ..demoOrderCompleted()
+    ..clearRedeemedReward();
   await showDemoOrderSuccessDialog(context, order: order, items: items);
   if (context.mounted) {
     Navigator.of(context).popUntil((route) => route.isFirst);

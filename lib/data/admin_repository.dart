@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/category_model.dart';
 import '../models/food_item_model.dart';
+import '../models/order_offers.dart';
 import '../models/restaurant_branch.dart';
 import '../models/restaurant_info.dart';
 import '../models/reservation.dart';
@@ -25,6 +26,7 @@ class AdminRepository {
           'description_en': item.description,
           'description_ar': item.descriptionArabic ?? '',
           'price_sar': item.price,
+          'original_price_sar': item.originalPrice,
           'image_url': item.imageUrl ?? item.imageAsset,
           'is_featured': item.isFeatured,
           'is_available': true,
@@ -71,6 +73,7 @@ class AdminRepository {
   static final List<Map<String, dynamic>> _demoOrders = [];
   static final Map<String, List<Map<String, dynamic>>> _demoOrderItems = {};
   static final List<Map<String, dynamic>> _localReservations = [];
+  static Map<String, dynamic> _demoOffers = const OrderOffers().toMap();
   static Map<String, dynamic> _demoRestaurantInfo = const RestaurantInfo()
       .toMap();
 
@@ -185,13 +188,24 @@ class AdminRepository {
 
   Future<List<Map<String, dynamic>>> menuItems() async {
     if (isDemo) return _copyRows(_demoMenuItems);
-    final rows = await _client
-        .from('menu_items')
-        .select(
-          'id,category_id,name_en,name_ar,description_en,description_ar,price_sar,image_url,is_featured,is_available,allergen_codes,sort_order',
-        )
-        .order('sort_order');
-    return _maps(rows);
+    const columns =
+        'id,category_id,name_en,name_ar,description_en,description_ar,price_sar,image_url,is_featured,is_available,allergen_codes,sort_order';
+    try {
+      final rows = await _client
+          .from('menu_items')
+          .select('$columns,original_price_sar')
+          .order('sort_order');
+      return _maps(rows);
+    } on PostgrestException catch (error) {
+      // The deal price column arrives with the 20261217 migration. Until it
+      // is run, the menu still loads, without deal prices.
+      if (!error.message.contains('original_price_sar')) rethrow;
+      final rows = await _client
+          .from('menu_items')
+          .select(columns)
+          .order('sort_order');
+      return _maps(rows);
+    }
   }
 
   Future<void> saveMenuItem(Map<String, dynamic> values, {String? id}) async {
@@ -313,14 +327,48 @@ class AdminRepository {
   /// The restaurant's contact links and VAT number, or null when the row is
   /// missing (the VAT migration has not been run yet).
   Future<Map<String, dynamic>?> restaurantInfo() async {
-    if (isDemo) return Map<String, dynamic>.from(_demoRestaurantInfo);
-    final row = await _client
+    if (isDemo) {
+      return {..._demoRestaurantInfo, ..._demoOffers};
+    }
+    const contact =
+        'whatsapp_number,instagram_url,snapchat_url,tiktok_url,vat_number';
+    try {
+      final row = await _client
+          .from('restaurant_settings')
+          .select(
+            '$contact,delivery_fee_sar,free_delivery_min_sar,'
+            'free_item_offers,meal_card_enabled,meal_card_meals',
+          )
+          .maybeSingle();
+      return row == null ? null : Map<String, dynamic>.from(row);
+    } on PostgrestException catch (error) {
+      // The offer columns arrive with the 20261217 migration.
+      if (!error.message.contains('does not exist')) rethrow;
+      final row = await _client
+          .from('restaurant_settings')
+          .select(contact)
+          .maybeSingle();
+      return row == null ? null : Map<String, dynamic>.from(row);
+    }
+  }
+
+  /// Admins only: delivery fee, free delivery, free items and meal card.
+  Future<void> saveOffers(OrderOffers offers) async {
+    if (isDemo) {
+      _demoOffers = offers.toMap();
+      return;
+    }
+    final rows = await _client
         .from('restaurant_settings')
-        .select(
-          'whatsapp_number,instagram_url,snapchat_url,tiktok_url,vat_number',
-        )
-        .maybeSingle();
-    return row == null ? null : Map<String, dynamic>.from(row);
+        .update(offers.toMap())
+        .eq('id', true)
+        .select('id');
+    if ((rows as List).isEmpty) {
+      throw StateError(
+        'The offers were not saved. Check that this account is an admin and '
+        'that the offers migration has been run.',
+      );
+    }
   }
 
   /// Admins only: the database refuses changes from anyone else.
@@ -345,6 +393,7 @@ class AdminRepository {
   /// Resets Local Demo Mode contact settings. For tests.
   static void resetDemoRestaurantInfo() {
     _demoRestaurantInfo = const RestaurantInfo().toMap();
+    _demoOffers = const OrderOffers().toMap();
   }
 
   static List<Map<String, dynamic>> _copyRows(

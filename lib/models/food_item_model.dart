@@ -7,6 +7,10 @@ class FoodItemModel {
   final String? descriptionArabic;
   final String categoryId;
   final double price;
+
+  /// The price before a deal, shown crossed out. A dish is a flash deal
+  /// when this is higher than [price].
+  final double? originalPrice;
   final double rating;
   final bool isFeatured;
 
@@ -26,6 +30,7 @@ class FoodItemModel {
     required this.rating,
     required this.imageAsset,
     this.isFeatured = false,
+    this.originalPrice,
     this.nameArabic,
     this.descriptionArabic,
     this.imageUrl,
@@ -36,6 +41,17 @@ class FoodItemModel {
 
   String localizedName(bool arabic) =>
       arabic && (nameArabic?.isNotEmpty ?? false) ? nameArabic! : name;
+
+  /// True when the dish has a lower price than before, so it is shown under
+  /// Flash Deals on Home.
+  bool get isDeal => (originalPrice ?? 0) > price;
+
+  /// Whole percent saved on a deal, for example 29 for SAR 70 -> SAR 50.
+  int get dealPercentOff {
+    final double before = originalPrice ?? 0;
+    if (before <= price || before <= 0) return 0;
+    return ((before - price) / before * 100).round();
+  }
 
   String localizedDescription(bool arabic) =>
       arabic && (descriptionArabic?.isNotEmpty ?? false)
@@ -73,6 +89,7 @@ class FoodItemModel {
       descriptionArabic: row['description_ar']?.toString(),
       categoryId: row['category_id']?.toString() ?? '',
       price: (row['price_sar'] as num?)?.toDouble() ?? 0,
+      originalPrice: (row['original_price_sar'] as num?)?.toDouble(),
       rating: 0,
       imageAsset: isBundledAsset ? image! : '',
       imageUrl: isBundledAsset ? null : image,
@@ -476,6 +493,33 @@ class FoodItemModel {
       categoryId: 'cat_sauces',
       price: 4.00,
       rating: 4.6,
+      imageAsset: '',
+    ),
+    // Boxes from the owner's September notes. Prices are a first guess:
+    // confirm them with the owner (Admin -> Menu can change them).
+    FoodItemModel(
+      id: 'box_mystery',
+      name: 'Mystery Box',
+      nameArabic: 'بوكس المفاجأة',
+      description:
+          'A surprise selection from the chef. You find out what is inside when it arrives.',
+      descriptionArabic:
+          'تشكيلة مفاجئة يختارها الشيف، تكتشف محتواها عند الاستلام.',
+      categoryId: 'cat_boxes',
+      price: 50.00,
+      originalPrice: 70.00,
+      rating: 0,
+      imageAsset: '',
+    ),
+    FoodItemModel(
+      id: 'box_family',
+      name: 'Family Box',
+      nameArabic: 'بوكس العائلة',
+      description: 'A sharing box for the whole family, picked by the chef.',
+      descriptionArabic: 'بوكس للمشاركة مع العائلة كلها، يختاره الشيف.',
+      categoryId: 'cat_boxes',
+      price: 120.00,
+      rating: 0,
       imageAsset: '',
     ),
   ];

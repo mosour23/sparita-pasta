@@ -41,13 +41,21 @@ class RestaurantApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => CartProvider()),
         ChangeNotifierProvider(create: (_) => CatalogProvider()..load()),
         ChangeNotifierProvider(create: (_) => BranchProvider()..load()),
-        ChangeNotifierProvider(
+        ChangeNotifierProvider(create: (_) => LanguageProvider()),
+        ChangeNotifierProvider(create: (_) => RestaurantInfoProvider()..load()),
+        // The meal card follows the admin's offer settings.
+        ChangeNotifierProxyProvider<RestaurantInfoProvider, LoyaltyProvider>(
           create: (_) =>
               LoyaltyProvider(service: SupabaseConfig.loyaltyService)
                 ..refresh(),
+          update: (_, info, loyalty) {
+            final offers = info.info.offers;
+            return loyalty!..configureMealCard(
+              enabled: offers.mealCardEnabled,
+              mealsNeeded: offers.mealCardMeals,
+            );
+          },
         ),
-        ChangeNotifierProvider(create: (_) => LanguageProvider()),
-        ChangeNotifierProvider(create: (_) => RestaurantInfoProvider()..load()),
       ],
       child: Builder(
         builder: (context) => MaterialApp(

@@ -54,5 +54,11 @@ class CategoryModel {
       name: 'Drinks',
       icon: Icons.local_drink_rounded,
     ),
+    CategoryModel(
+      id: 'cat_boxes',
+      name: 'Boxes',
+      nameArabic: 'البوكسات',
+      icon: Icons.card_giftcard_rounded,
+    ),
   ];
 }

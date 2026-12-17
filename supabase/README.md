@@ -1,11 +1,11 @@
 # Connecting the app to Supabase
 
 This guide connects the Sparita Pasta app to a real Supabase project, so that
-orders, reservations and loyalty points are saved and reach the restaurant.
+orders, reservations and the meal card are saved and reach the restaurant.
 It takes about 30 minutes, and nothing in it requires writing code.
 
 Without Supabase the app runs in **demo mode**: a sample menu, orders and
-reservations kept on the phone, and 320 sample points. Demo mode keeps working
+reservations kept on the phone, and a sample meal card with 5 stamps. Demo mode keeps working
 after you finish this guide whenever the app is started without the two
 Supabase values from Part 6.
 
@@ -47,7 +47,7 @@ or built (Part 6).
 ## Part 2: Turn on customer sign-in
 
 Customers never see a login screen. The app signs each phone in with an
-anonymous account, so their orders, reservations and points stay linked to
+anonymous account, so their orders, reservations and meal stamps stay linked to
 that phone.
 
 1. Open **Authentication → Sign In / Providers**.
@@ -58,7 +58,7 @@ reservations. They see "We could not reach the restaurant…".
 
 ## Part 3: Create the database
 
-The three files in `supabase/migrations/` create all tables, security rules and
+The four files in `supabase/migrations/` create all tables, security rules and
 the starting menu. They must be run **in this order**:
 
 | Order | File | What it creates |
@@ -66,6 +66,7 @@ the starting menu. They must be run **in this order**:
 | 1 | [`20261007000000_admin_foundation.sql`](migrations/20261007000000_admin_foundation.sql) | Branches, categories, the 36-dish menu, dish options, staff roles, orders |
 | 2 | [`20261214000000_customers_orders_reservations.sql`](migrations/20261214000000_customers_orders_reservations.sql) | Customer profiles, reservations, loyalty points, promo codes, the menu photo store, and the checked functions the app uses to place orders and reservations |
 | 3 | [`20261215000000_vat_and_restaurant_settings.sql`](migrations/20261215000000_vat_and_restaurant_settings.sql) | 15% VAT saved with every order (existing orders are filled in too), and the contact settings: WhatsApp, Instagram, Snapchat, TikTok and the VAT registration number |
+| 4 | [`20261217000000_owner_deals_boxes_rewards.sql`](migrations/20261217000000_owner_deals_boxes_rewards.sql) | The owner's September wishes: deal prices (Flash Deals), the Boxes category with the Mystery Box and Family Box, the offers the admin sets (delivery fee, free delivery, free items by order total) and the meal card. Points are no longer given or spent |
 
 For each file:
 
@@ -86,11 +87,11 @@ select
   (select count(*) from public.restaurant_settings) as settings;
 ```
 
-You should see `36` dishes, `2` branches, `5` categories and `1` settings row.
+You should see `38` dishes, `2` branches, `6` categories and `1` settings row.
 
 **Already set up before December 2026?** If you ran files 1 and 2 earlier,
-you only need to run file 3 now. Your existing orders get their VAT filled in
-automatically.
+you only need to run the files you haven't run yet (3 and 4). Your existing
+orders get their VAT filled in automatically.
 
 **Review the starting data with the owner.** The menu, prices, Arabic names,
 photos and branch details were copied from the demo app. Check them before
@@ -197,29 +198,36 @@ the text "Your order was sent to the restaurant."
 **Expected:** the order appears with the customer's name, phone and total.
 A staff account for the *other* branch should **not** see it.
 
-### 3. Status changes and loyalty points
+### 3. Status changes and the meal card
 1. As staff, change the order to **Confirmed**, then **Preparing**, **Ready**
    and **Completed**.
 2. On the customer device, leave the app and return to it (or reopen checkout).
 
-**Expected:** the customer's points go up by 1 for every 10 SAR of the order.
-A completed or cancelled order can't be changed again; this stops points
-being given twice.
+**Expected:** the customer's meal card on Home gains one stamp. A completed or
+cancelled order can't be changed again; this stops a stamp being given twice.
 
-### 4. Using a reward
-Test this only once a customer has enough points. To give a test customer
-points quickly, run this in SQL Editor with the phone number they used:
+### 4. Offers and the free meal
+1. As the owner (admin), open **Restaurant admin → Offers**. Set the delivery
+   fee, the order total for free delivery and the free items, then press
+   **Save offers**.
+2. As a customer, add enough dishes to pass one free item's order total and
+   choose **Delivery** at checkout.
+
+**Expected:** checkout lists the free item at SAR 0.00 and shows the delivery
+fee, or "Free" once the order reaches the free delivery total. The order in
+**Orders** has the free item as its own line, so the kitchen sees it.
+
+To test the free meal, give a test customer enough stamps in SQL Editor with
+the phone number they used (6 is the default number of meals):
 
 ```sql
-update public.profiles set loyalty_points = 200
+update public.profiles set meal_stamps = 6
 where phone = '+966551234567';
 ```
 
-1. As that customer, choose **Redeem 100 points for SAR 10 off** at checkout
-   and place the order.
-
-**Expected:** the total is 10 SAR lower and the balance drops by 100. If staff
-then **cancel** that order, the 100 points come back.
+Then, as that customer, press **Use my free meal** on Home and place an order.
+**Expected:** the most expensive dish is free and the card goes back to 0. If
+staff then **cancel** that order, the stamps come back.
 
 ### 5. VAT on the order
 1. As a customer, open the cart and then checkout.
@@ -294,6 +302,7 @@ from public.profiles order by updated_at desc limit 10;
 | Staff see no orders | The orders are for another branch | Check the staff member's branch code (Part 5) |
 | Menu shows only demo dishes | The migrations were not run, or failed | Run Part 3 again and check the counts |
 | **Contact & VAT** says "Settings not found" | File 3 was not run | Run file 3 from Part 3 |
+| **Offers** says "Offer settings not found" | File 4 was not run | Run file 4 from Part 3 |
 | Saving **Contact & VAT** says it was not saved | The account is staff, not admin | Log in with the owner's admin account (Part 4) |
 | "Something in your cart is no longer available" | A dish or option was switched off in the admin area | Expected. The customer removes it and tries again |
 | "You have placed several orders in a short time" | More than 5 orders in 10 minutes from one phone | Expected spam protection. Wait 10 minutes |
@@ -313,6 +322,10 @@ from public.profiles order by updated_at desc limit 10;
 - Confirm with the restaurant's accountant that menu prices include VAT. The
   app treats them that way (Saudi rules require prices shown to customers to
   include VAT), so it shows the VAT inside the total rather than adding 15%.
+- Set the delivery fee in **Offers**. It starts at 0 SAR, so free delivery
+  isn't shown to customers until there is a fee to waive.
+- Set the real prices of the Mystery Box and Family Box in **Menu**. The
+  starting prices (50 and 120 SAR) are placeholders.
 - Make sure the owner, not a developer, controls the Supabase account's email,
   password reset and billing.
 
@@ -320,7 +333,6 @@ from public.profiles order by updated_at desc limit 10;
 
 - **Online card payments.** Customers pay by cash or card when they receive
   the order. Online payment needs a payment provider and is a separate task.
-- **Delivery fee.** It is currently 0 SAR. Checkout says the total excludes it.
 - **ZATCA e-invoices.** The app shows and stores VAT, but it does not issue
   official electronic tax invoices (with a QR code) to ZATCA. That needs an
   e-invoicing provider and is a separate task.
