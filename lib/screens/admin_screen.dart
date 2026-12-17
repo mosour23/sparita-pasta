@@ -1394,6 +1394,9 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
   late final _price = TextEditingController(
     text: widget.item?['price_sar']?.toString(),
   );
+  late final _originalPrice = TextEditingController(
+    text: widget.item?['original_price_sar']?.toString(),
+  );
   late final _allergens = TextEditingController(
     text: (widget.item?['allergen_codes'] as List?)?.join(', '),
   );
@@ -1524,6 +1527,7 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
       _descriptionEn,
       _descriptionAr,
       _price,
+      _originalPrice,
       _allergens,
     ]) {
       c.dispose();
@@ -1586,6 +1590,17 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
                   decimal: true,
                 ),
               ),
+              _formField(
+                _originalPrice,
+                'Price before deal (SAR, optional)',
+                'السعر قبل العرض (ر.س، اختياري)',
+                helperText: ar
+                    ? 'أدخل سعرًا أعلى ليظهر الطبق في العروض السريعة.'
+                    : 'Enter a higher price to show the dish in Flash Deals.',
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+              ),
               _imagePickerTile(),
               _formField(
                 _allergens,
@@ -1614,11 +1629,21 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
         FilledButton(
           onPressed: () {
             final parsedPrice = double.tryParse(_price.text.trim());
+            final originalText = _originalPrice.text.trim();
+            final parsedOriginal = originalText.isEmpty
+                ? null
+                : double.tryParse(originalText);
             if (_nameEn.text.trim().isEmpty ||
                 parsedPrice == null ||
-                _categoryId == null) {
+                _categoryId == null ||
+                (originalText.isNotEmpty && parsedOriginal == null)) {
               return;
             }
+            // A price before the deal only counts when it is higher.
+            final originalPrice =
+                parsedOriginal != null && parsedOriginal > parsedPrice
+                ? parsedOriginal
+                : null;
             Navigator.pop(context, {
               'category_id': _categoryId,
               'name_en': _nameEn.text.trim(),
@@ -1626,6 +1651,11 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
               'description_en': _descriptionEn.text.trim(),
               'description_ar': _descriptionAr.text.trim(),
               'price_sar': parsedPrice,
+              // Sent only when the database has the column (see
+              // AdminRepository.menuItems) or a deal price is set.
+              if (originalPrice != null ||
+                  (widget.item?.containsKey('original_price_sar') ?? false))
+                'original_price_sar': originalPrice,
               'image_url': _existingImageUrl,
               '_selected_image_bytes': _selectedImageBytes,
               'allergen_codes': _allergens.text
@@ -1649,6 +1679,7 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
     String arabic, {
     int maxLines = 1,
     TextInputType? keyboardType,
+    String? helperText,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
     child: TextField(
@@ -1657,6 +1688,8 @@ class _MenuItemDialogState extends State<_MenuItemDialog> {
       keyboardType: keyboardType,
       decoration: InputDecoration(
         labelText: context.l10n.isArabic ? arabic : en,
+        helperText: helperText,
+        helperMaxLines: 3,
       ),
     ),
   );

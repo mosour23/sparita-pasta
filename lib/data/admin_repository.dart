@@ -25,6 +25,7 @@ class AdminRepository {
           'description_en': item.description,
           'description_ar': item.descriptionArabic ?? '',
           'price_sar': item.price,
+          'original_price_sar': item.originalPrice,
           'image_url': item.imageUrl ?? item.imageAsset,
           'is_featured': item.isFeatured,
           'is_available': true,
@@ -185,13 +186,24 @@ class AdminRepository {
 
   Future<List<Map<String, dynamic>>> menuItems() async {
     if (isDemo) return _copyRows(_demoMenuItems);
-    final rows = await _client
-        .from('menu_items')
-        .select(
-          'id,category_id,name_en,name_ar,description_en,description_ar,price_sar,image_url,is_featured,is_available,allergen_codes,sort_order',
-        )
-        .order('sort_order');
-    return _maps(rows);
+    const columns =
+        'id,category_id,name_en,name_ar,description_en,description_ar,price_sar,image_url,is_featured,is_available,allergen_codes,sort_order';
+    try {
+      final rows = await _client
+          .from('menu_items')
+          .select('$columns,original_price_sar')
+          .order('sort_order');
+      return _maps(rows);
+    } on PostgrestException catch (error) {
+      // The deal price column arrives with the 20261217 migration. Until it
+      // is run, the menu still loads, without deal prices.
+      if (!error.message.contains('original_price_sar')) rethrow;
+      final rows = await _client
+          .from('menu_items')
+          .select(columns)
+          .order('sort_order');
+      return _maps(rows);
+    }
   }
 
   Future<void> saveMenuItem(Map<String, dynamic> values, {String? id}) async {

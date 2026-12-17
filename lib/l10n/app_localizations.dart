@@ -67,13 +67,20 @@ class AppLocalizations {
   String rewardProgress(bool canRedeemMeal, int pointsNeeded) {
     if (isArabic) {
       return canRedeemMeal
-          ? 'لديك نقاط كافية للحصول على وجبة مجانية!'
+          ? 'لديك نقاط كافية للحصول على سلطة مجانية!'
           : 'تبقّى $pointsNeeded نقطة للمكافأة التالية';
     }
     return canRedeemMeal
-        ? 'You have enough points for a Free Meal!'
+        ? 'You have enough points for a Free Salad!'
         : '$pointsNeeded pts to your next reward';
   }
+
+  /// Badge on a flash deal, for example "29% OFF".
+  String percentOff(int percent) =>
+      isArabic ? 'خصم $percent٪' : '$percent% OFF';
+
+  String mealStampsProgress(int stamps, int needed) =>
+      isArabic ? '$stamps من $needed وجبات' : '$stamps of $needed meals';
 
   static AppLocalizations of(BuildContext context) =>
       Localizations.of<AppLocalizations>(context, AppLocalizations)!;
@@ -82,6 +89,17 @@ class AppLocalizations {
       _AppLocalizationsDelegate();
 
   static const Map<String, String> _arabic = {
+    // Added with the owner's September notes.
+    'Flash Deals': 'العروض السريعة',
+    'Boxes': 'البوكسات',
+    'Free Pepsi': 'ببسي مجاني',
+    'Free Salad': 'سلطة مجانية',
+    'Free meal (meal card)': 'وجبة مجانية (بطاقة الوجبات)',
+    'Meal card': 'بطاقة الوجبات',
+    'Buy 6 meals, get the 7th free': 'اشترِ 6 وجبات واحصل على السابعة مجانًا',
+    'Use my free meal': 'استخدم وجبتي المجانية',
+    'You already chose a reward for your next order.':
+        'لقد اخترت مكافأة لطلبك القادم بالفعل.',
     // Added with the UI/UX pass.
     'Add note': 'إضافة ملاحظة',
     'Add one guest': 'إضافة ضيف',

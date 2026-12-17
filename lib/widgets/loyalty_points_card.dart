@@ -8,7 +8,8 @@ import '../theme/app_colors.dart';
 /// Prominent loyalty dashboard shown at the top of the Home Screen.
 ///
 /// Displays the user's current point balance, progress toward the next
-/// reward tier, and two redeem actions ("Free Delivery" / "Free Meal").
+/// reward tier, the owner's three rewards (Free Delivery, Free Pepsi,
+/// Free Salad) and the meal card (buy 6 meals, get the 7th free).
 /// Colors intentionally use the Secondary (burgundy) brand color as the
 /// card surface so it reads as a premium, distinct "wallet" element
 /// against the warm off-white background.
@@ -22,12 +23,16 @@ class LoyaltyPointsCard extends StatelessWidget {
     final LoyaltyProvider loyalty = context.watch<LoyaltyProvider>();
     final int currentPoints = loyalty.points;
     const int pointsForFreeDelivery = LoyaltyProvider.freeDeliveryCost;
-    const int pointsForFreeMeal = LoyaltyProvider.freeMealCost;
+    const int pointsForFreePepsi = LoyaltyProvider.freePepsiCost;
+    const int pointsForFreeSalad = LoyaltyProvider.freeSaladCost;
     final bool canRedeemDelivery = currentPoints >= pointsForFreeDelivery;
-    final bool canRedeemMeal = currentPoints >= pointsForFreeMeal;
+    final bool canRedeemPepsi = currentPoints >= pointsForFreePepsi;
+    final bool canRedeemSalad = currentPoints >= pointsForFreeSalad;
     final int nextTarget = currentPoints < pointsForFreeDelivery
         ? pointsForFreeDelivery
-        : pointsForFreeMeal;
+        : currentPoints < pointsForFreePepsi
+        ? pointsForFreePepsi
+        : pointsForFreeSalad;
     final double progressToNextReward = (currentPoints / nextTarget).clamp(
       0.0,
       1.0,
@@ -140,9 +145,9 @@ class LoyaltyPointsCard extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 context.l10n.rewardProgress(
-                  canRedeemMeal,
-                  pointsForFreeDelivery - currentPoints > 0
-                      ? pointsForFreeDelivery - currentPoints
+                  canRedeemSalad,
+                  nextTarget - currentPoints > 0
+                      ? nextTarget - currentPoints
                       : 0,
                 ),
                 style: const TextStyle(color: Colors.white60, fontSize: 12.5),
@@ -158,31 +163,44 @@ class LoyaltyPointsCard extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: _RedeemChip(
                       label: context.l10n.text('Free Delivery'),
-                      subLabel: context.l10n.isArabic
-                          ? '$pointsForFreeDelivery نقطة'
-                          : '$pointsForFreeDelivery pts',
+                      subLabel: _pointsLabel(context, pointsForFreeDelivery),
                       icon: Icons.delivery_dining_rounded,
                       enabled: canRedeemDelivery,
-                      onTap: () => _redeem(context, freeDelivery: true),
+                      onTap: () => _redeem(context, _Reward.delivery),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: _RedeemChip(
-                      label: context.l10n.text('Free Meal'),
-                      subLabel: context.l10n.isArabic
-                          ? '$pointsForFreeMeal نقطة'
-                          : '$pointsForFreeMeal pts',
-                      icon: Icons.restaurant_rounded,
-                      enabled: canRedeemMeal,
-                      onTap: () => _redeem(context, freeDelivery: false),
+                      label: context.l10n.text('Free Pepsi'),
+                      subLabel: _pointsLabel(context, pointsForFreePepsi),
+                      icon: Icons.local_drink_rounded,
+                      enabled: canRedeemPepsi,
+                      onTap: () => _redeem(context, _Reward.pepsi),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _RedeemChip(
+                      label: context.l10n.text('Free Salad'),
+                      subLabel: _pointsLabel(context, pointsForFreeSalad),
+                      icon: Icons.eco_rounded,
+                      enabled: canRedeemSalad,
+                      onTap: () => _redeem(context, _Reward.salad),
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 16),
+              _MealCard(
+                stamps: loyalty.mealStamps,
+                canUseFreeMeal: loyalty.canUseFreeMealStamp,
+                onUseFreeMeal: () => _redeem(context, _Reward.mealCard),
               ),
             ],
           ),
@@ -191,24 +209,148 @@ class LoyaltyPointsCard extends StatelessWidget {
     );
   }
 
-  void _redeem(BuildContext context, {required bool freeDelivery}) {
-    final bool redeemed = freeDelivery
-        ? context.read<LoyaltyProvider>().redeemFreeDelivery()
-        : context.read<LoyaltyProvider>().redeemFreeMeal();
-    final String rewardName = context.l10n.text(
-      freeDelivery ? 'Free Delivery' : 'Free Meal',
-    );
+  static String _pointsLabel(BuildContext context, int points) =>
+      context.l10n.isArabic ? '$points نقطة' : '$points pts';
+
+  void _redeem(BuildContext context, _Reward reward) {
+    final LoyaltyProvider loyalty = context.read<LoyaltyProvider>();
+    final bool redeemed = switch (reward) {
+      _Reward.delivery => loyalty.redeemFreeDelivery(),
+      _Reward.pepsi => loyalty.redeemFreePepsi(),
+      _Reward.salad => loyalty.redeemFreeSalad(),
+      _Reward.mealCard => loyalty.redeemFreeMealStamp(),
+    };
+    final String rewardName = context.l10n.text(switch (reward) {
+      _Reward.delivery => 'Free Delivery',
+      _Reward.pepsi => 'Free Pepsi',
+      _Reward.salad => 'Free Salad',
+      _Reward.mealCard => LoyaltyProvider.stampMealReward,
+    });
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           content: Text(
-            context.l10n.loyaltyActionMessage(rewardName, redeemed: redeemed),
+            reward == _Reward.mealCard && !redeemed
+                ? context.l10n.text(
+                    'You already chose a reward for your next order.',
+                  )
+                : context.l10n.loyaltyActionMessage(
+                    rewardName,
+                    redeemed: redeemed,
+                  ),
           ),
           behavior: SnackBarBehavior.floating,
         ),
       );
+  }
+}
+
+enum _Reward { delivery, pepsi, salad, mealCard }
+
+/// The owner's meal card: buy 6 meals, the 7th is free. One stamp is added
+/// for each completed order.
+class _MealCard extends StatelessWidget {
+  const _MealCard({
+    required this.stamps,
+    required this.canUseFreeMeal,
+    required this.onUseFreeMeal,
+  });
+
+  final int stamps;
+  final bool canUseFreeMeal;
+  final VoidCallback onUseFreeMeal;
+
+  @override
+  Widget build(BuildContext context) {
+    const int needed = LoyaltyProvider.stampsForFreeMeal;
+    final int filled = stamps.clamp(0, needed);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.l10n.text('Meal card'),
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            context.l10n.text('Buy 6 meals, get the 7th free'),
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
+          ),
+          const SizedBox(height: 10),
+          Semantics(
+            label: context.l10n.mealStampsProgress(filled, needed),
+            child: ExcludeSemantics(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (int i = 0; i < needed; i++)
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i < filled
+                            ? AppColors.primary
+                            : Colors.white.withValues(alpha: 0.12),
+                      ),
+                      child: Icon(
+                        i < filled
+                            ? Icons.check_rounded
+                            : Icons.restaurant_rounded,
+                        size: 16,
+                        color: i < filled ? Colors.white : Colors.white38,
+                      ),
+                    ),
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white54),
+                    ),
+                    child: const Icon(
+                      Icons.card_giftcard_rounded,
+                      size: 16,
+                      color: Colors.white70,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            context.l10n.mealStampsProgress(filled, needed),
+            style: const TextStyle(color: Colors.white60, fontSize: 12),
+          ),
+          if (canUseFreeMeal) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: onUseFreeMeal,
+                icon: const Icon(Icons.card_giftcard_rounded),
+                label: Text(context.l10n.text('Use my free meal')),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
 

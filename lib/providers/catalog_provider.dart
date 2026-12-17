@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/supabase_config.dart';
 import '../models/category_model.dart';
@@ -29,18 +30,12 @@ class CatalogProvider extends ChangeNotifier {
           .select('id,name_en,name_ar,sort_order')
           .eq('is_active', true)
           .order('sort_order');
-      final itemRows = await client
-          .from('menu_items')
-          .select(
-            'id,category_id,name_en,name_ar,description_en,description_ar,price_sar,image_url,is_featured,allergen_codes,option_groups(id,name_en,name_ar,selection_type,min_selections,max_selections,is_required,option_choices(id,label_en,label_ar,price_delta_sar))',
-          )
-          .eq('is_available', true)
-          .order('sort_order');
+      final itemRows = await _loadItems(client);
 
       _categories = (categoryRows as List)
           .map((row) => _categoryFromRow(Map<String, dynamic>.from(row as Map)))
           .toList();
-      _items = (itemRows as List)
+      _items = itemRows
           .map(
             (row) => FoodItemModel.fromSupabase(
               Map<String, dynamic>.from(row as Map),
@@ -60,6 +55,29 @@ class CatalogProvider extends ChangeNotifier {
     }
   }
 
+  static const String _itemColumns =
+      'id,category_id,name_en,name_ar,description_en,description_ar,price_sar,image_url,is_featured,allergen_codes,option_groups(id,name_en,name_ar,selection_type,min_selections,max_selections,is_required,option_choices(id,label_en,label_ar,price_delta_sar))';
+
+  /// Reads available dishes. Asks for the deal price too; if the database
+  /// doesn't have that column yet (the 20261217 migration hasn't been run),
+  /// it reads the menu without deals instead of falling back to demo data.
+  Future<List<dynamic>> _loadItems(SupabaseClient client) async {
+    try {
+      return await client
+          .from('menu_items')
+          .select('$_itemColumns,original_price_sar')
+          .eq('is_available', true)
+          .order('sort_order');
+    } on PostgrestException catch (error) {
+      if (!error.message.contains('original_price_sar')) rethrow;
+      return await client
+          .from('menu_items')
+          .select(_itemColumns)
+          .eq('is_available', true)
+          .order('sort_order');
+    }
+  }
+
   CategoryModel _categoryFromRow(Map<String, dynamic> row) {
     final id = row['id'].toString();
     return CategoryModel(
@@ -71,6 +89,7 @@ class CatalogProvider extends ChangeNotifier {
         'cat_pizza' => Icons.local_pizza_rounded,
         'cat_sandwiches' => Icons.lunch_dining_rounded,
         'cat_drinks' => Icons.local_drink_rounded,
+        'cat_boxes' => Icons.card_giftcard_rounded,
         _ => Icons.restaurant_menu_rounded,
       },
     );

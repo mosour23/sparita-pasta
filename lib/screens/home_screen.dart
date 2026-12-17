@@ -11,6 +11,7 @@ import '../utils/saudi_formatters.dart';
 import '../widgets/category_chip_list.dart';
 import '../widgets/chef_picks_section.dart';
 import '../widgets/dish_card_skeleton.dart';
+import '../widgets/flash_deals_section.dart';
 import '../widgets/loyalty_points_card.dart';
 import '../widgets/popular_item_card.dart';
 import '../widgets/section_header.dart';
@@ -36,6 +37,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final catalog = context.watch<CatalogProvider>();
     final cart = context.watch<CartProvider>();
     final List<FoodItemModel> allItems = catalog.items;
+    final List<FoodItemModel> flashDeals = allItems
+        .where((item) => item.isDeal)
+        .toList();
     final List<FoodItemModel> chefPicks = allItems
         .where((item) => item.isFeatured)
         .toList();
@@ -166,6 +170,18 @@ class _HomeScreenState extends State<HomeScreen> {
               const SliverToBoxAdapter(
                 child: SizedBox(height: AppSpacing.section),
               ),
+              if (flashDeals.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: FlashDealsSection(
+                    flashDeals: flashDeals,
+                    onViewAll: () =>
+                        openTabOrRoute(context, AppTab.menu, '/search'),
+                  ),
+                ),
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: AppSpacing.section),
+                ),
+              ],
               SliverToBoxAdapter(
                 child: ChefPicksSection(
                   featuredItems: chefPicks,

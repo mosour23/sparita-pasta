@@ -31,6 +31,12 @@ class _FakeLoyaltyService implements LoyaltyService {
     if (fail) throw Exception('offline');
     return balance;
   }
+
+  @override
+  Future<int> fetchMealStamps() async {
+    if (fail) throw Exception('offline');
+    return 0;
+  }
 }
 
 class _FakeOrderService implements OrderService {

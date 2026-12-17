@@ -88,8 +88,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   /// Promo codes stay demo-only: customers cannot check a real code before
   /// ordering yet.
-  double _rewardDiscountFor(LoyaltyProvider loyalty, double subtotal) =>
-      loyalty.discountForSubtotal(subtotal);
+  double _rewardDiscountFor(LoyaltyProvider loyalty, CartProvider cart) =>
+      loyalty.discountForSubtotal(
+        cart.total,
+        freeMealValue: _mostExpensiveDish(cart),
+      );
+
+  /// Price of the most expensive dish in the cart, with its options. The
+  /// meal card makes this dish free, the same way the database works it out.
+  static double _mostExpensiveDish(CartProvider cart) => cart.items.fold(
+    0,
+    (highest, line) => line.unitPrice > highest ? line.unitPrice : highest,
+  );
 
   @override
   void initState() {
@@ -152,7 +162,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final orderedItems = List<CartItem>.of(cart.items);
     final orderNotes = cart.orderNotes.trim();
     final subtotal = cart.total;
-    final rewardDiscount = _rewardDiscountFor(loyalty, subtotal);
+    final rewardDiscount = _rewardDiscountFor(loyalty, cart);
     final promoDiscount = _promoDiscountFor(subtotal, rewardDiscount);
     final discount = rewardDiscount + promoDiscount;
     final total = subtotal - discount;
@@ -351,7 +361,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             (candidate) => candidate.id == _selectedBranchId,
             orElse: () => branches.first,
           );
-    final double rewardDiscount = _rewardDiscountFor(loyalty, cart.total);
+    final double rewardDiscount = _rewardDiscountFor(loyalty, cart);
     final double promoDiscount = _promoDiscountFor(cart.total, rewardDiscount);
     final double discount = rewardDiscount + promoDiscount;
     final double finalTotal = cart.total - discount;
@@ -652,6 +662,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   _LoyaltyVoucherCard(
                     points: loyalty.points,
                     hasRedeemedReward: loyalty.hasRedeemedReward,
+                    redeemedReward: loyalty.redeemedReward,
                     onRedeem: loyalty.redeemPoints,
                     isLive: isLive,
                   ),
@@ -874,11 +885,15 @@ class _LoyaltyVoucherCard extends StatelessWidget {
     required this.points,
     required this.hasRedeemedReward,
     required this.onRedeem,
+    this.redeemedReward,
     this.isLive = false,
   });
 
   final int points;
   final bool hasRedeemedReward;
+
+  /// The reward chosen for this order, e.g. "Free Pepsi" picked on Home.
+  final String? redeemedReward;
   final VoidCallback onRedeem;
   final bool isLive;
 
@@ -1045,9 +1060,12 @@ class _LoyaltyVoucherCard extends StatelessWidget {
                 ),
                 label: Text(
                   context.l10n.text(
-                    hasRedeemedReward
+                    !hasRedeemedReward
+                        ? 'Redeem 100 points for SAR 10 off'
+                        : (redeemedReward == null ||
+                              redeemedReward == '100 Points Redeemed')
                         ? '100 points redeemed'
-                        : 'Redeem 100 points for SAR 10 off',
+                        : redeemedReward!,
                   ),
                   textAlign: TextAlign.center,
                 ),
