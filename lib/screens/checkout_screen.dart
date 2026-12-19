@@ -20,6 +20,8 @@ import '../utils/external_links.dart';
 import '../utils/form_validators.dart';
 import '../utils/saudi_formatters.dart';
 import '../utils/vat.dart';
+import '../utils/app_clock.dart';
+import '../widgets/branch_closed_notice.dart';
 import '../widgets/contact_social_section.dart';
 import '../widgets/section_header.dart';
 import 'payment_screen.dart';
@@ -189,6 +191,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       (candidate) => candidate.id == _selectedBranchId,
       orElse: () => branches.first,
     );
+    if (!branch.isTakingOrdersAt(appNow())) {
+      setState(() {});
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              context.l10n.text(
+                'This branch is not taking orders right now. Please choose another branch.',
+              ),
+            ),
+          ),
+        );
+      return;
+    }
     final orderedItems = List<CartItem>.of(cart.items);
     final orderNotes = cart.orderNotes.trim();
     final subtotal = cart.total;
@@ -263,6 +280,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             'selected_options': line.selectedOptions
                 .map((option) => line.item.optionLabel(option, false))
                 .join(', '),
+            'option_choice_ids': line.selectedOptions,
             'instructions': line.specialInstructions.trim(),
           },
         )
@@ -360,7 +378,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (!mounted) return;
       cart.clear();
       loyalty.orderPlaced();
-      await showDemoOrderSuccessDialog(
+      final track = await showDemoOrderSuccessDialog(
         context,
         order: {
           ...confirmation,
@@ -376,7 +394,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         isDemo: false,
       );
       if (!mounted) return;
-      Navigator.of(context).popUntil((route) => route.isFirst);
+      final navigator = Navigator.of(context)
+        ..popUntil((route) => route.isFirst);
+      if (track) navigator.pushNamed('/my-orders');
     } catch (error) {
       if (!mounted) return;
       final String message = error is OrderSubmissionException
@@ -408,6 +428,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             (candidate) => candidate.id == _selectedBranchId,
             orElse: () => branches.first,
           );
+    final DateTime now = appNow();
+    final bool branchClosed =
+        selectedBranch != null && !selectedBranch.isTakingOrdersAt(now);
     final double rewardDiscount = _rewardDiscountFor(loyalty, cart);
     final double promoDiscount = _promoDiscountFor(cart.total, rewardDiscount);
     final double discount = rewardDiscount + promoDiscount;
@@ -627,6 +650,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         }
                       },
                     ),
+                    if (branchClosed) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      BranchClosedNotice(branch: selectedBranch, now: now),
+                    ],
                     const SizedBox(height: AppSpacing.sm),
                     _BranchContactPreview(branch: selectedBranch),
                   ],
@@ -827,7 +854,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       ),
       bottomNavigationBar: _CheckoutBottomBar(
         total: finalTotal,
-        enabled: cart.items.isNotEmpty && !_isSubmitting,
+        enabled: cart.items.isNotEmpty && !_isSubmitting && !branchClosed,
         paymentMethod: _paymentMethod,
         onPressed: _placeOrder,
       ),

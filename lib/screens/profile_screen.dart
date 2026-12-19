@@ -171,6 +171,35 @@ class ProfileScreen extends StatelessWidget {
               ),
               const SizedBox(height: 24),
               _SectionHeading(
+                title: context.l10n.text('My orders'),
+                icon: Icons.receipt_long_rounded,
+              ),
+              const SizedBox(height: 10),
+              Card(
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0x1AC73424),
+                    child: Icon(
+                      Icons.delivery_dining_rounded,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  title: Text(context.l10n.text('Track and reorder')),
+                  subtitle: Text(
+                    context.l10n.text(
+                      'See where your order is, or order a past one again',
+                    ),
+                  ),
+                  trailing: Icon(
+                    context.l10n.isArabic
+                        ? Icons.chevron_left_rounded
+                        : Icons.chevron_right_rounded,
+                  ),
+                  onTap: () => Navigator.of(context).pushNamed('/my-orders'),
+                ),
+              ),
+              const SizedBox(height: 24),
+              _SectionHeading(
                 title: context.l10n.text('Your ratings'),
                 icon: Icons.star_rounded,
               ),

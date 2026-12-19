@@ -57,6 +57,22 @@ and reservations kept in memory, no payment taken. Never commit keys.
   `lib/widgets/kitchen_printer_panel.dart` has Admin > Printer, the Print
   ticket button in Orders and the automatic printing timer. The web build
   can't print (browsers can't open raw network connections).
+- `lib/screens/my_orders_screen.dart`: the customer's orders (route
+  `/my-orders`, also opened from Profile and the order confirmation). Shows
+  each step with its time from `orders.status_history`, checks again every
+  15 seconds while open, and has Order again (`lib/utils/reorder.dart`, today's
+  prices, skips dishes or options that are gone, leaves out free offer items).
+- `lib/models/branch_hours.dart`: ordering hours per branch (`branches.weekly_hours`,
+  Saudi time, UTC+3) and `orders_paused`. Checkout shows `BranchClosedNotice`
+  and the database trigger `orders_reject_when_closed` refuses the order too.
+  Use `appNow()` from `lib/utils/app_clock.dart` for the time so tests can set it.
+- `lib/widgets/admin_dashboard_tab.dart` and `lib/reports/sales_report.dart`:
+  Admin > Dashboard (admins only, next to Orders). Figures are worked out on
+  the phone from the orders the admin can read. `ReportQuery` turns into a
+  plain map, so a later "ask in plain words" feature can produce queries.
+  Demo mode shows made up sample figures until a demo order exists.
+- `lib/l10n/operations_arabic.dart`: Arabic for the features above. `text()`
+  looks there when the main `_arabic` map has no entry.
 - `.maestro/sparita_qa_flow.yaml`: end to end UI flow for Maestro.
 
 ## Conventions

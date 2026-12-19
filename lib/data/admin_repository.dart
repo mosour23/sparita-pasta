@@ -172,7 +172,14 @@ class AdminRepository {
   Future<void> setOrderStatus(String orderId, String status) async {
     if (isDemo) {
       final index = _demoOrders.indexWhere((order) => order['id'] == orderId);
-      if (index >= 0) _demoOrders[index]['status'] = status;
+      if (index >= 0 && _demoOrders[index]['status'] != status) {
+        final order = _demoOrders[index];
+        order['status'] = status;
+        order['status_history'] = [
+          ...(order['status_history'] as List? ?? const []),
+          {'status': status, 'at': DateTime.now().toIso8601String()},
+        ];
+      }
       return;
     }
     await _client.rpc(
@@ -195,9 +202,78 @@ class AdminRepository {
     }
 
     _demoOrders.removeWhere((existing) => existing['id'] == id);
-    _demoOrders.insert(0, Map<String, dynamic>.from(order));
+    _demoOrders.insert(0, {
+      'status_history': [
+        {
+          'status': order['status'] ?? 'pending',
+          'at': order['created_at'] ?? DateTime.now().toIso8601String(),
+        },
+      ],
+      ...order,
+    });
     _demoOrderItems[id] = _copyRows(items);
   }
+
+  /// Admins: orders placed from [fromUtc] up to (not including) [toUtc],
+  /// with their dishes, for Admin > Dashboard. Staff get only their branch,
+  /// as the database allows. Reads in pages of 1000 and stops at [maxOrders].
+  /// Demo mode returns this session's demo orders.
+  Future<List<Map<String, dynamic>>> reportOrders({
+    required DateTime fromUtc,
+    required DateTime toUtc,
+    int maxOrders = 20000,
+  }) async {
+    if (isDemo) {
+      return demoCustomerOrders().where((order) {
+        final placed = DateTime.tryParse(
+          order['created_at']?.toString() ?? '',
+        )?.toUtc();
+        return placed != null &&
+            !placed.isBefore(fromUtc) &&
+            placed.isBefore(toUtc);
+      }).toList();
+    }
+    const items =
+        'order_items(menu_item_id,item_name_snapshot,quantity,unit_price_sar)';
+    const basic =
+        'id,created_at,status,fulfillment_type,branch_id,payment_method,total_sar,discount_sar,delivery_fee_sar';
+    var columns = '$basic,vat_sar,$items';
+    const pageSize = 1000;
+    final all = <Map<String, dynamic>>[];
+    for (var start = 0; start < maxOrders; start += pageSize) {
+      List rows;
+      try {
+        rows = await _client
+            .from('orders')
+            .select(columns)
+            .gte('created_at', fromUtc.toIso8601String())
+            .lt('created_at', toUtc.toIso8601String())
+            .order('created_at')
+            .range(start, start + pageSize - 1);
+      } on PostgrestException {
+        // Databases before the VAT migration have no vat_sar column.
+        if (columns.contains('vat_sar')) {
+          columns = '$basic,$items';
+          start -= pageSize;
+          continue;
+        }
+        rethrow;
+      }
+      all.addAll(_maps(rows));
+      if (rows.length < pageSize) break;
+    }
+    return all;
+  }
+
+  /// Demo mode: this session's demo orders, newest first, each with its
+  /// dishes under `order_items`, as the customer's order list reads them.
+  List<Map<String, dynamic>> demoCustomerOrders() => [
+    for (final order in _demoOrders)
+      {
+        ...order,
+        'order_items': _copyRows(_demoOrderItems[order['id']] ?? const []),
+      },
+  ];
 
   /// Admins only. Customers' dish ratings, newest first.
   Future<List<DishRating>> ratings() async {
@@ -676,13 +752,22 @@ class AdminRepository {
 
   Future<List<Map<String, dynamic>>> branches() async {
     if (isDemo) return _copyRows(_demoBranches);
-    final rows = await _client
-        .from('branches')
-        .select(
-          'id,name_en,name_ar,address_en,address_ar,phone,whatsapp_number,map_query,opening_hours_en,opening_hours_ar,is_active',
-        )
-        .order('name_en');
-    return _maps(rows);
+    const basic =
+        'id,name_en,name_ar,address_en,address_ar,phone,whatsapp_number,map_query,opening_hours_en,opening_hours_ar,is_active';
+    try {
+      // Ordering hours arrive with the 20261219120000 migration.
+      final rows = await _client
+          .from('branches')
+          .select('$basic,weekly_hours,orders_paused')
+          .order('name_en');
+      return _maps(rows);
+    } on PostgrestException {
+      final rows = await _client
+          .from('branches')
+          .select(basic)
+          .order('name_en');
+      return _maps(rows);
+    }
   }
 
   Future<void> updateBranch(String id, Map<String, dynamic> values) async {

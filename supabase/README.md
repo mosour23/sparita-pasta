@@ -58,7 +58,7 @@ reservations. They see "We could not reach the restaurant…".
 
 ## Part 3: Create the database
 
-The six files in `supabase/migrations/` create all tables, security rules and
+The files in `supabase/migrations/` create all tables, security rules and
 the starting menu. They must be run **in this order**:
 
 | Order | File | What it creates |
@@ -69,6 +69,7 @@ the starting menu. They must be run **in this order**:
 | 4 | [`20261217000000_owner_deals_boxes_rewards.sql`](migrations/20261217000000_owner_deals_boxes_rewards.sql) | The owner's September wishes: deal prices (Flash Deals), the Boxes category with the Mystery Box and Family Box, the offers the admin sets (delivery fee, free delivery, free items by order total) and the meal card. Points are no longer given or spent |
 | 5 | [`20261217100000_tables_and_delivery_apps.sql`](migrations/20261217100000_tables_and_delivery_apps.sql) | The table map for bookings (tables per branch, with seats, family section and place on the map; a table can't be double-booked within 2 hours) and the delivery app links shown on Home |
 | 6 | [`20261219000000_dish_ratings.sql`](migrations/20261219000000_dish_ratings.sql) | Dish ratings: customers give 1 to 5 stars (and an optional comment) to dishes from their completed orders, the menu shows each dish's average, and admins can hide a rating |
+| 7 | [`20261219120000_order_status_and_hours.sql`](migrations/20261219120000_order_status_and_hours.sql) | Live order status (an "Out for delivery" step and the time of each step, so customers can follow their order) and ordering hours: each branch can take orders only during set hours (Saudi time) and can be paused; the database refuses orders while a branch is closed |
 
 For each file:
 
@@ -93,6 +94,23 @@ select
 
 You should see `38` dishes, `2` branches, `6` categories, `1` settings row,
 `0` tables and `0` ratings. The owner adds the tables in the admin area (Part 7, step 7).
+
+After file 7, this should show `1`, `2` and `2`:
+
+```sql
+select
+  (select count(*) from information_schema.columns
+    where table_schema = 'public' and table_name = 'orders'
+      and column_name = 'status_history') as order_status_steps,
+  (select count(*) from information_schema.columns
+    where table_schema = 'public' and table_name = 'branches'
+      and column_name in ('weekly_hours', 'orders_paused')) as ordering_hours,
+  (select count(*) from pg_trigger
+    where tgname in ('orders_track_status', 'orders_reject_when_closed')) as checks;
+```
+
+Branches keep taking orders at any time until the owner sets ordering hours
+in Admin > Branches.
 
 **Already set up before December 2026?** If you ran files 1 and 2 earlier,
 you only need to run the files you haven't run yet (3, 4, 5 and 6). Your existing

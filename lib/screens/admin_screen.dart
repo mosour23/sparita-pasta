@@ -22,6 +22,9 @@ import '../providers/restaurant_info_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/saudi_formatters.dart';
 import '../utils/vat.dart';
+import '../models/branch_hours.dart';
+import '../widgets/admin_dashboard_tab.dart';
+import '../widgets/branch_hours_dialog.dart';
 import '../widgets/food_item_image.dart';
 import '../widgets/kitchen_printer_panel.dart';
 import '../widgets/table_map.dart';
@@ -408,8 +411,10 @@ class _AdminDashboard extends StatelessWidget {
   }
 
   Widget _tabs(BuildContext context, bool ar) {
+    // Orders open first. The dashboard sits next to it for admins; staff
+    // don't see it.
     return DefaultTabController(
-      length: 9,
+      length: isAdmin ? 10 : 9,
       child: Scaffold(
         appBar: AppBar(
           title: Text(ar ? 'إدارة المطعم' : 'Restaurant admin'),
@@ -448,6 +453,11 @@ class _AdminDashboard extends StatelessWidget {
                 icon: const Icon(Icons.receipt_long_rounded),
                 text: ar ? 'الطلبات' : 'Orders',
               ),
+              if (isAdmin)
+                Tab(
+                  icon: const Icon(Icons.insights_rounded),
+                  text: context.l10n.text('Dashboard'),
+                ),
               Tab(
                 icon: const Icon(Icons.restaurant_menu_rounded),
                 text: ar ? 'القائمة' : 'Menu',
@@ -491,6 +501,7 @@ class _AdminDashboard extends StatelessWidget {
               child: TabBarView(
                 children: [
                   _OrdersTab(repository: repository),
+                  if (isAdmin) AdminDashboardTab(repository: repository),
                   isAdmin
                       ? _MenuTab(repository: repository)
                       : _AdminOnlyMessage(isArabic: ar),
@@ -692,15 +703,17 @@ class _OrdersTabState extends State<_OrdersTab> {
                     ),
                   ),
                   trailing: DropdownButton<String>(
-                    value: _statuses.contains(status) ? status : 'pending',
+                    value: _statusesFor(order).contains(status)
+                        ? status
+                        : 'pending',
                     underline: const SizedBox.shrink(),
                     isDense: true,
                     borderRadius: BorderRadius.circular(16),
                     icon: const Icon(Icons.expand_more_rounded, size: 18),
-                    selectedItemBuilder: (context) => _statuses
-                        .map((value) => _OrderStatusPill(status: value))
-                        .toList(),
-                    items: _statuses
+                    selectedItemBuilder: (context) => _statusesFor(
+                      order,
+                    ).map((value) => _OrderStatusPill(status: value)).toList(),
+                    items: _statusesFor(order)
                         .map(
                           (value) => DropdownMenuItem(
                             value: value,
@@ -1067,7 +1080,7 @@ class _OrderStatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color color = switch (status) {
-      'completed' || 'ready' => AppColors.success,
+      'completed' || 'ready' || 'out_for_delivery' => AppColors.success,
       'cancelled' => Theme.of(context).colorScheme.error,
       'confirmed' || 'preparing' => AppColors.primary,
       _ => AppColors.warning,
@@ -1142,8 +1155,17 @@ const _statuses = [
   'confirmed',
   'preparing',
   'ready',
+  'out_for_delivery',
   'completed',
   'cancelled',
+];
+
+/// The statuses staff can pick for an order. "Out for delivery" is only for
+/// delivery orders.
+List<String> _statusesFor(Map<String, dynamic> order) => [
+  for (final status in _statuses)
+    if (status != 'out_for_delivery' || order['fulfillment_type'] == 'Delivery')
+      status,
 ];
 
 Widget _orderDetailsTile(dynamic rawDetails) {
@@ -1173,6 +1195,7 @@ Widget _orderDetailsTile(dynamic rawDetails) {
 String _statusLabel(String status) {
   if (status.isEmpty) return status;
   if (status == 'no_show') return 'No-show';
+  if (status == 'out_for_delivery') return 'Out for delivery';
   return status[0].toUpperCase() + status.substring(1);
 }
 
@@ -2126,6 +2149,46 @@ class _BranchesTabState extends State<_BranchesTab> {
     }
   }
 
+  Future<void> _editHours(Map<String, dynamic> branch) async {
+    final ar = context.l10n.isArabic;
+    final choice = await BranchHoursDialog.show(
+      context,
+      branchName: _localized(branch, 'name', ar),
+      weeklyHours: WeeklyHours.fromJson(branch['weekly_hours']),
+      ordersPaused: branch['orders_paused'] == true,
+    );
+    if (choice == null || !mounted) return;
+    final branchProvider = context.read<BranchProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final saved = context.l10n.text('Ordering hours saved.');
+    try {
+      await widget.repository.updateBranch(
+        branch['id'] as String,
+        choice.toUpdate(),
+      );
+      if (widget.repository.isDemo) {
+        final id = branch['id'] as String;
+        final current = branchProvider.branches
+            .where((candidate) => candidate.id == id)
+            .firstOrNull;
+        if (current != null) {
+          branchProvider.replaceBranch(
+            current.withOrderingHours(
+              weeklyHours: choice.weeklyHours,
+              ordersPaused: choice.ordersPaused,
+            ),
+          );
+        }
+      } else {
+        await branchProvider.load();
+      }
+      messenger.showSnackBar(SnackBar(content: Text(saved)));
+      _reload();
+    } catch (error) {
+      if (mounted) _showError(context, error);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final ar = context.l10n.isArabic;
@@ -2159,25 +2222,33 @@ class _BranchesTabState extends State<_BranchesTab> {
               final hours =
                   branch[ar ? 'opening_hours_ar' : 'opening_hours_en'] ?? '';
               return Card(
-                child: ListTile(
-                  leading: CircleAvatar(
-                    child: Icon(
-                      branch['is_active'] == true
-                          ? Icons.storefront_rounded
-                          : Icons.store_outlined,
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: CircleAvatar(
+                        child: Icon(
+                          branch['is_active'] == true
+                              ? Icons.storefront_rounded
+                              : Icons.store_outlined,
+                        ),
+                      ),
+                      title: Text(_localized(branch, 'name', ar)),
+                      subtitle: Text(
+                        '${_localized(branch, 'address', ar)}\n${branch['phone'] ?? ''} · $hours',
+                      ),
+                      isThreeLine: true,
+                      trailing: IconButton(
+                        onPressed: () => _edit(branch),
+                        icon: const Icon(Icons.edit_outlined),
+                        tooltip: ar ? 'تعديل' : 'Edit',
+                      ),
+                      onTap: () => _edit(branch),
                     ),
-                  ),
-                  title: Text(_localized(branch, 'name', ar)),
-                  subtitle: Text(
-                    '${_localized(branch, 'address', ar)}\n${branch['phone'] ?? ''} · $hours',
-                  ),
-                  isThreeLine: true,
-                  trailing: IconButton(
-                    onPressed: () => _edit(branch),
-                    icon: const Icon(Icons.edit_outlined),
-                    tooltip: ar ? 'تعديل' : 'Edit',
-                  ),
-                  onTap: () => _edit(branch),
+                    BranchOrderingHoursTile(
+                      branch: branch,
+                      onTap: () => _editHours(branch),
+                    ),
+                  ],
                 ),
               );
             },

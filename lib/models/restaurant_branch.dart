@@ -1,3 +1,5 @@
+import 'branch_hours.dart';
+
 class RestaurantBranch {
   final String id;
   final String nameKey;
@@ -10,6 +12,12 @@ class RestaurantBranch {
   final String? openingHoursEnglish;
   final String? openingHoursArabic;
 
+  /// The hours this branch takes orders, or null to take them at any time.
+  final WeeklyHours? weeklyHours;
+
+  /// True while the owner has paused orders for this branch.
+  final bool ordersPaused;
+
   const RestaurantBranch({
     required this.id,
     required this.nameKey,
@@ -21,7 +29,39 @@ class RestaurantBranch {
     this.addressArabic,
     this.openingHoursEnglish,
     this.openingHoursArabic,
+    this.weeklyHours,
+    this.ordersPaused = false,
   });
+
+  /// The same branch with new ordering hours.
+  RestaurantBranch withOrderingHours({
+    required WeeklyHours? weeklyHours,
+    required bool ordersPaused,
+  }) => RestaurantBranch(
+    id: id,
+    nameKey: nameKey,
+    addressKey: addressKey,
+    phone: phone,
+    whatsappNumber: whatsappNumber,
+    mapQuery: mapQuery,
+    nameArabic: nameArabic,
+    addressArabic: addressArabic,
+    openingHoursEnglish: openingHoursEnglish,
+    openingHoursArabic: openingHoursArabic,
+    weeklyHours: weeklyHours,
+    ordersPaused: ordersPaused,
+  );
+
+  /// Whether this branch takes orders at [moment].
+  bool isTakingOrdersAt(DateTime moment) {
+    if (ordersPaused) return false;
+    return weeklyHours?.isOpenAt(moment) ?? true;
+  }
+
+  /// When a closed branch opens again (Saudi wall clock time), or null when
+  /// orders are paused or no opening is set.
+  DateTime? nextOpeningAfter(DateTime moment) =>
+      ordersPaused ? null : weeklyHours?.nextOpening(moment);
 
   String localizedName(bool arabic) =>
       arabic && (nameArabic?.isNotEmpty ?? false) ? nameArabic! : nameKey;

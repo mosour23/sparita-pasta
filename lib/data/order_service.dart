@@ -86,7 +86,8 @@ String orderErrorMessage(Object error) {
       detail.contains('Check the')) {
     return 'Something in your cart is no longer available. Please review your cart and try again.';
   }
-  if (detail.contains('Branch not available')) {
+  if (detail.contains('Branch not available') ||
+      detail.contains('Branch closed')) {
     return 'This branch is not taking orders right now. Please choose another branch.';
   }
   if (detail.contains('Not enough meal stamps') ||
