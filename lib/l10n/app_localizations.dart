@@ -58,6 +58,31 @@ class AppLocalizations {
       ? 'أضفنا $itemName مجانًا إلى طلبك.'
       : 'Free $itemName added to your order.';
 
+  /// "4 stars", for star buttons and screen readers.
+  String starsLabel(int stars) => isArabic
+      ? (stars == 1
+            ? 'نجمة واحدة'
+            : stars == 2
+            ? 'نجمتان'
+            : '$stars نجوم')
+      : (stars == 1 ? '1 star' : '$stars stars');
+
+  /// Screen reader text for a dish's average, for example
+  /// "Rated 4.5 out of 5 from 12 ratings".
+  String ratingSemantics(String average, int count) {
+    if (count <= 0) {
+      return isArabic ? 'التقييم $average من 5' : 'Rated $average out of 5';
+    }
+    return isArabic
+        ? 'التقييم $average من 5 من $count ${count == 1 ? 'تقييم' : 'تقييمات'}'
+        : 'Rated $average out of 5 from $count ${count == 1 ? 'rating' : 'ratings'}';
+  }
+
+  /// Admin > Ratings summary line, for example "12 ratings, 2 hidden".
+  String ratingsCount(int total, int hidden) => isArabic
+      ? '$total ${total == 1 ? 'تقييم' : 'تقييمات'}، المخفية: $hidden'
+      : '$total ${total == 1 ? 'rating' : 'ratings'}, $hidden hidden';
+
   String freeItemLabel(String itemName) =>
       isArabic ? '$itemName (مجاني)' : '$itemName (free)';
 
@@ -549,6 +574,38 @@ class AppLocalizations {
     'National Day Offer': 'عرض اليوم الوطني',
     'Exclusive celebration combo with special pride':
         'وجبة احتفالية مميزة بمناسبة اليوم الوطني',
+    // Dish ratings
+    'Your ratings': 'تقييماتك',
+    'Rate your dishes': 'قيّم أطباقك',
+    'Tell us how the dishes you ordered tasted':
+        'أخبرنا عن طعم الأطباق التي طلبتها',
+    'Thanks! Your rating was saved.': 'شكرًا! تم حفظ تقييمك.',
+    'Could not load your dishes': 'تعذر تحميل أطباقك',
+    'Try again': 'حاول مرة أخرى',
+    "Rate the dishes from your completed orders. Other customers see each dish's average stars. Only the restaurant reads your comment.":
+        'قيّم الأطباق من طلباتك المكتملة. يرى العملاء الآخرون متوسط نجوم كل طبق، والمطعم وحده يقرأ تعليقك.',
+    'No dishes to rate yet': 'لا توجد أطباق لتقييمها بعد',
+    'Place a demo order, then come back here to rate its dishes.':
+        'اطلب طلبًا تجريبيًا، ثم عد إلى هنا لتقييم أطباقه.',
+    'When the restaurant completes one of your orders, its dishes appear here so you can rate them.':
+        'عندما يُكمل المطعم أحد طلباتك، تظهر أطباقه هنا لتقييمها.',
+    'Demo mode: ratings stay on this phone and are not sent to the restaurant.':
+        'الوضع التجريبي: تبقى التقييمات على هذا الجهاز ولا تُرسل إلى المطعم.',
+    'Not rated yet': 'لم تقيّمه بعد',
+    'Change': 'تغيير',
+    'Rate': 'قيّم',
+    'How was it?': 'كيف كان؟',
+    'Tap a star': 'اضغط على نجمة',
+    'Comment (optional)': 'تعليق (اختياري)',
+    'Only the restaurant sees your comment.': 'المطعم وحده يرى تعليقك.',
+    'Save rating': 'حفظ التقييم',
+    'Choose from 1 to 5 stars.': 'اختر من نجمة إلى 5 نجوم.',
+    'Please keep your comment under 300 characters.':
+        'يرجى أن يكون تعليقك أقل من 300 حرف.',
+    'You can rate this dish once the restaurant completes your order.':
+        'يمكنك تقييم هذا الطبق بعد أن يُكمل المطعم طلبك.',
+    'Ratings are not available yet. Please try again later.':
+        'التقييمات غير متاحة بعد. يرجى المحاولة لاحقًا.',
   };
 }
 

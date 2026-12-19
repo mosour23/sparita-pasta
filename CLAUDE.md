@@ -30,7 +30,7 @@ and reservations kept in memory, no payment taken. Never commit keys.
 ## Layout
 
 - `lib/main.dart`: providers, theme, locale and routes (`/cart`, `/checkout`,
-  `/profile`, `/search`, `/reservation`, `/admin`).
+  `/profile`, `/search`, `/reservation`, `/admin`, `/rate-dishes`).
 - `lib/screens/restaurant_tab_shell.dart`: bottom tabs Home, Menu, Reserve,
   Profile. Use `openTabOrRoute` to switch tab when inside the shell.
 - `lib/screens/`: one file per screen. `payment_screen.dart` also holds

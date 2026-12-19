@@ -9,6 +9,7 @@ import 'screens/admin_screen.dart';
 import 'screens/cart_screen.dart';
 import 'screens/checkout_screen.dart';
 import 'screens/profile_screen.dart';
+import 'screens/rate_dishes_screen.dart';
 import 'screens/reservation_screen.dart';
 import 'screens/restaurant_tab_shell.dart';
 import 'screens/search_screen.dart';
@@ -82,6 +83,7 @@ class RestaurantApp extends StatelessWidget {
             '/search': (_) => const SearchScreen(),
             '/reservation': (_) => const ReservationScreen(),
             '/admin': (_) => const AdminScreen(),
+            '/rate-dishes': (_) => const RateDishesScreen(),
           },
         ),
       ),

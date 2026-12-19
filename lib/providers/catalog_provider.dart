@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/admin_repository.dart';
 import '../data/supabase_config.dart';
 import '../models/category_model.dart';
 import '../models/food_item_model.dart';
@@ -58,24 +59,63 @@ class CatalogProvider extends ChangeNotifier {
   static const String _itemColumns =
       'id,category_id,name_en,name_ar,description_en,description_ar,price_sar,image_url,is_featured,allergen_codes,option_groups(id,name_en,name_ar,selection_type,min_selections,max_selections,is_required,option_choices(id,label_en,label_ar,price_delta_sar))';
 
-  /// Reads available dishes. Asks for the deal price too; if the database
-  /// doesn't have that column yet (the 20261217 migration hasn't been run),
-  /// it reads the menu without deals instead of falling back to demo data.
+  /// Optional columns, newest first. Each one arrives with a migration; if
+  /// the database doesn't have it yet, the menu loads without it instead of
+  /// falling back to demo data.
+  static const List<String> _optionalColumns = [
+    'rating_average,rating_count', // 20261219000000_dish_ratings.sql
+    'original_price_sar', // 20261217000000_owner_deals_boxes_rewards.sql
+  ];
+
   Future<List<dynamic>> _loadItems(SupabaseClient client) async {
-    try {
-      return await client
-          .from('menu_items')
-          .select('$_itemColumns,original_price_sar')
-          .eq('is_available', true)
-          .order('sort_order');
-    } on PostgrestException catch (error) {
-      if (!error.message.contains('original_price_sar')) rethrow;
-      return await client
-          .from('menu_items')
-          .select(_itemColumns)
-          .eq('is_available', true)
-          .order('sort_order');
+    var optional = List<String>.of(_optionalColumns);
+    while (true) {
+      final columns = [_itemColumns, ...optional].join(',');
+      try {
+        return await client
+            .from('menu_items')
+            .select(columns)
+            .eq('is_available', true)
+            .order('sort_order');
+      } on PostgrestException catch (error) {
+        final missing = optional
+            .where(
+              (set) => set
+                  .split(',')
+                  .any((column) => error.message.contains(column)),
+            )
+            .toList();
+        if (missing.isEmpty) rethrow;
+        optional = optional.where((set) => !missing.contains(set)).toList();
+      }
     }
+  }
+
+  /// Shows a new rating on the menu straight away. Demo mode works out the
+  /// averages from this session's demo ratings; connected mode reloads the
+  /// menu, whose averages the database keeps.
+  Future<void> refreshRatings() async {
+    if (_isUsingDemoData) {
+      applyDemoRatings();
+      return;
+    }
+    await load();
+  }
+
+  /// Demo mode: dishes the demo customer rated show those ratings; the rest
+  /// keep their sample stars.
+  void applyDemoRatings() {
+    if (!_isUsingDemoData) return;
+    final summaries = AdminRepository.demoRatingSummaries();
+    _items = FoodItemModel.mockPopular().map((item) {
+      final summary = summaries[item.id];
+      if (summary != null) {
+        return item.withRating(summary.average, summary.count);
+      }
+      // A demo rating the admin hid: back to the sample stars.
+      return item;
+    }).toList();
+    notifyListeners();
   }
 
   CategoryModel _categoryFromRow(Map<String, dynamic> row) {
