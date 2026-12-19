@@ -48,6 +48,15 @@ and reservations kept in memory, no payment taken. Never commit keys.
 - `lib/utils/form_validators.dart`: shared form checks, including Saudi mobile
   numbers. `saudi_formatters.dart` formats SAR amounts and dates.
 - `supabase/`: database schema and policies.
+- `lib/printing/`: kitchen tickets for a WiFi (network) ESC/POS thermal
+  printer. `KitchenTicket` holds the ticket text, `renderKitchenTicket` draws
+  it as a black and white picture (so Arabic prints on any printer),
+  `escPosForRaster` turns it into printer commands and
+  `printer_transport_io.dart` sends them to port 9100. Settings and printed
+  order ids live on the device (`SharedPreferences`), not in Supabase.
+  `lib/widgets/kitchen_printer_panel.dart` has Admin > Printer, the Print
+  ticket button in Orders and the automatic printing timer. The web build
+  can't print (browsers can't open raw network connections).
 - `.maestro/sparita_qa_flow.yaml`: end to end UI flow for Maestro.
 
 ## Conventions
