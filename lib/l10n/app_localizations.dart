@@ -606,6 +606,50 @@ class AppLocalizations {
         'يمكنك تقييم هذا الطبق بعد أن يُكمل المطعم طلبك.',
     'Ratings are not available yet. Please try again later.':
         'التقييمات غير متاحة بعد. يرجى المحاولة لاحقًا.',
+    // Kitchen printer
+    'Printer': 'الطابعة',
+    'Kitchen printer': 'طابعة المطبخ',
+    'Order tickets print on a WiFi receipt printer in the kitchen. Set this up on the tablet or phone that stays in the restaurant, on the same WiFi as the printer.':
+        'تُطبع تذاكر الطلبات على طابعة إيصالات تعمل بالواي فاي في المطبخ. اضبطها على الجهاز اللوحي أو الجوال الذي يبقى في المطعم، على شبكة الواي فاي نفسها التي تتصل بها الطابعة.',
+    'Printer IP address': 'عنوان IP للطابعة',
+    "Print the printer's self-test page to find it.":
+        'اطبع صفحة الاختبار الذاتي للطابعة لمعرفته.',
+    'Port': 'المنفذ',
+    'Most printers use 9100.': 'معظم الطابعات تستخدم 9100.',
+    'Paper width': 'عرض الورق',
+    '80 mm (most common)': '80 مم (الأكثر شيوعًا)',
+    '58 mm': '58 مم',
+    'Ticket language': 'لغة التذكرة',
+    'Save printer': 'حفظ الطابعة',
+    'Print test ticket': 'طباعة تذكرة تجريبية',
+    'Printer saved on this device.': 'تم حفظ الطابعة على هذا الجهاز.',
+    'Test ticket sent. Check the printer.':
+        'أُرسلت التذكرة التجريبية. تحقق من الطابعة.',
+    'Print new orders automatically': 'طباعة الطلبات الجديدة تلقائيًا',
+    'Works while Admin is open on this device. Orders already in the list are not printed. When this is off, staff tap Print ticket in Orders.':
+        'تعمل ما دامت صفحة الإدارة مفتوحة على هذا الجهاز. لا تُطبع الطلبات الموجودة مسبقًا في القائمة. عند إيقافها، يضغط الموظفون على «طباعة التذكرة» في الطلبات.',
+    'Which printer to buy': 'أي طابعة تشتري',
+    'Any 80 mm thermal receipt printer with WiFi or a network (LAN) port that supports ESC/POS works, for example Epson TM-T20 or TM-T82 or an Xprinter. Give it a fixed IP address on the router so it does not change.':
+        'تعمل أي طابعة إيصالات حرارية مقاس 80 مم بواي فاي أو منفذ شبكة (LAN) وتدعم ESC/POS، مثل Epson TM-T20 أو TM-T82 أو Xprinter. ثبّت لها عنوان IP في الراوتر حتى لا يتغير.',
+    'Printing needs the phone or tablet app':
+        'الطباعة تحتاج تطبيق الجوال أو الجهاز اللوحي',
+    'Printing works from the app on an Android or iPhone device, not from the web version.':
+        'تعمل الطباعة من التطبيق على جهاز أندرويد أو آيفون، وليس من نسخة الويب.',
+    'The printer did not answer. Check that it is on, has paper, and is on the same WiFi as this device, and that the IP address is right.':
+        'لم تستجب الطابعة. تأكد أنها تعمل وفيها ورق ومتصلة بشبكة الواي فاي نفسها التي يتصل بها هذا الجهاز، وأن عنوان IP صحيح.',
+    'Set up the kitchen printer first in Admin > Printer.':
+        'اضبط طابعة المطبخ أولًا من الإدارة > الطابعة.',
+    'The order could not be loaded for printing. Check the internet connection and try again.':
+        'تعذر تحميل الطلب للطباعة. تحقق من اتصال الإنترنت وحاول مرة أخرى.',
+    "Enter the printer's IP address.": 'أدخل عنوان IP للطابعة.',
+    'Check the IP address, for example 192.168.1.100.':
+        'تحقق من عنوان IP، مثل 192.168.1.100.',
+    'Enter a port from 1 to 65535. Most printers use 9100.':
+        'أدخل منفذًا من 1 إلى 65535. معظم الطابعات تستخدم 9100.',
+    'Kitchen tickets are not printing.': 'تذاكر المطبخ لا تُطبع.',
+    'Ticket sent to the printer.': 'أُرسلت التذكرة إلى الطابعة.',
+    'Print again': 'اطبع مرة أخرى',
+    'Print ticket': 'طباعة التذكرة',
   };
 }
 

@@ -15,6 +15,7 @@ import '../models/delivery_app_link.dart';
 import '../models/dish_rating.dart';
 import '../models/restaurant_info.dart';
 import '../models/restaurant_table.dart';
+import '../printing/kitchen_printer_service.dart';
 import '../providers/branch_provider.dart';
 import '../providers/catalog_provider.dart';
 import '../providers/restaurant_info_provider.dart';
@@ -22,6 +23,7 @@ import '../theme/app_colors.dart';
 import '../utils/saudi_formatters.dart';
 import '../utils/vat.dart';
 import '../widgets/food_item_image.dart';
+import '../widgets/kitchen_printer_panel.dart';
 import '../widgets/table_map.dart';
 import 'rate_dishes_screen.dart' show StarRow;
 
@@ -389,8 +391,25 @@ class _AdminDashboard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ar = context.l10n.isArabic;
+    // Tests and previews can provide their own printer service.
+    final existingPrinter = Provider.of<KitchenPrinterService?>(
+      context,
+      listen: false,
+    );
+    final dashboard = KitchenAutoPrintWatcher(
+      repository: repository,
+      child: _tabs(context, ar),
+    );
+    if (existingPrinter != null) return dashboard;
+    return ChangeNotifierProvider<KitchenPrinterService>(
+      create: (_) => KitchenPrinterService()..load(),
+      child: dashboard,
+    );
+  }
+
+  Widget _tabs(BuildContext context, bool ar) {
     return DefaultTabController(
-      length: 8,
+      length: 9,
       child: Scaffold(
         appBar: AppBar(
           title: Text(ar ? 'إدارة المطعم' : 'Restaurant admin'),
@@ -457,12 +476,17 @@ class _AdminDashboard extends StatelessWidget {
                 icon: const Icon(Icons.star_rate_rounded),
                 text: ar ? 'التقييمات' : 'Ratings',
               ),
+              Tab(
+                icon: const Icon(Icons.print_rounded),
+                text: context.l10n.text('Printer'),
+              ),
             ],
           ),
         ),
         body: Column(
           children: [
             if (demo) _DemoPreviewBanner(isArabic: ar),
+            KitchenPrinterAlert(repository: repository),
             Expanded(
               child: TabBarView(
                 children: [
@@ -488,6 +512,9 @@ class _AdminDashboard extends StatelessWidget {
                   isAdmin
                       ? _RatingsTab(repository: repository)
                       : _AdminOnlyMessage(isArabic: ar),
+                  // Staff can set up the printer too: it belongs to the
+                  // kitchen device, not to the restaurant's settings.
+                  KitchenPrinterPanel(repository: repository),
                 ],
               ),
             ),
@@ -688,6 +715,10 @@ class _OrdersTabState extends State<_OrdersTab> {
                     },
                   ),
                   children: [
+                    KitchenPrintButton(
+                      order: order,
+                      repository: widget.repository,
+                    ),
                     FutureBuilder<List<Map<String, dynamic>>>(
                       future: widget.repository.orderItems(id),
                       builder: (context, itemSnapshot) {

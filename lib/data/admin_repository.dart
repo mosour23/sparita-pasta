@@ -95,14 +95,67 @@ class AdminRepository {
 
   Future<List<Map<String, dynamic>>> orders() async {
     if (isDemo) return _copyRows(_demoOrders);
-    final rows = await _client
-        .from('orders')
-        .select(
-          'id,order_number,status,fulfillment_type,customer_name,customer_phone,delivery_address,created_at,total_sar,vat_sar,vat_rate_percent',
-        )
-        .order('created_at', ascending: false)
-        .limit(100);
-    return _maps(rows);
+    const basic =
+        'id,order_number,status,fulfillment_type,customer_name,customer_phone,delivery_address,created_at,total_sar,vat_sar,vat_rate_percent';
+    try {
+      // Also loads what a kitchen ticket needs: car or address details,
+      // notes, payment method and the branch name.
+      final rows = await _client
+          .from('orders')
+          .select(
+            '$basic,delivery_details,order_notes,payment_method,branch_id,branches(name_en,name_ar)',
+          )
+          .order('created_at', ascending: false)
+          .limit(100);
+      return _maps(rows).map(_flattenBranch).toList();
+    } on PostgrestException {
+      final rows = await _client
+          .from('orders')
+          .select(basic)
+          .order('created_at', ascending: false)
+          .limit(100);
+      return _maps(rows);
+    }
+  }
+
+  static Map<String, dynamic> _flattenBranch(Map<String, dynamic> order) {
+    final branch = order.remove('branches');
+    if (branch is Map) {
+      order['branch_name'] ??= branch['name_en'];
+      order['branch_name_ar'] ??= branch['name_ar'];
+    }
+    return order;
+  }
+
+  /// The dishes of one order for a kitchen ticket, with each dish's Arabic
+  /// name from the menu when it still exists.
+  Future<List<Map<String, dynamic>>> ticketOrderItems(String orderId) async {
+    if (isDemo) {
+      return _copyRows(_demoOrderItems[orderId] ?? const []).map((line) {
+        final menuRow = _demoMenuItems
+            .where((row) => row['id'] == line['menu_item_id'])
+            .firstOrNull;
+        final arabicName = menuRow?['name_ar']?.toString() ?? '';
+        if (arabicName.isNotEmpty) line['item_name_ar'] ??= arabicName;
+        return line;
+      }).toList();
+    }
+    try {
+      final rows = await _client
+          .from('order_items')
+          .select(
+            'id,menu_item_id,item_name_snapshot,quantity,selected_options,instructions,menu_items(name_ar)',
+          )
+          .eq('order_id', orderId)
+          .order('created_at');
+      return _maps(rows).map((line) {
+        final menu = line.remove('menu_items');
+        if (menu is Map) line['item_name_ar'] = menu['name_ar'];
+        return line;
+      }).toList();
+    } on PostgrestException {
+      return orderItems(orderId);
+    }
   }
 
   Future<List<Map<String, dynamic>>> orderItems(String orderId) async {
