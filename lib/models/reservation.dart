@@ -11,6 +11,8 @@ class Reservation {
     this.branchId = '',
     this.reservationNumber = '',
     this.notes = '',
+    this.tableId = '',
+    this.tableNumber,
   });
 
   final String id;
@@ -28,6 +30,22 @@ class Reservation {
   /// The restaurant's reference, such as `RS-1A2B3C4D`. Empty in demo mode.
   final String reservationNumber;
   final String notes;
+
+  /// The table picked on the map, or empty when the restaurant chooses.
+  final String tableId;
+  final int? tableNumber;
+
+  /// The booking's date and time together.
+  DateTime get dateTime {
+    final parts = time.split(':');
+    return DateTime(
+      date.year,
+      date.month,
+      date.day,
+      parts.isNotEmpty ? int.tryParse(parts[0]) ?? 0 : 0,
+      parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0,
+    );
+  }
 
   /// Reads a demo row (`date`, `time`) or a Supabase row
   /// (`reservation_date`, `reservation_time`).
@@ -50,6 +68,14 @@ class Reservation {
       branchId: map['branch_id']?.toString() ?? '',
       reservationNumber: map['reservation_number']?.toString() ?? '',
       notes: map['notes']?.toString() ?? '',
+      tableId: map['table_id']?.toString() ?? '',
+      // Demo rows keep the number; Supabase rows bring it from the table.
+      tableNumber:
+          (map['table_number'] as num?)?.toInt() ??
+          ((map['restaurant_tables'] is Map)
+              ? ((map['restaurant_tables'] as Map)['table_number'] as num?)
+                    ?.toInt()
+              : null),
     );
   }
 
@@ -65,5 +91,7 @@ class Reservation {
     'branch_id': branchId,
     'reservation_number': reservationNumber,
     'notes': notes,
+    if (tableId.isNotEmpty) 'table_id': tableId,
+    if (tableNumber != null) 'table_number': tableNumber,
   };
 }

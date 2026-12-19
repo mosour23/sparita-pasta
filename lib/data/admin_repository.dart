@@ -5,6 +5,7 @@ import '../models/food_item_model.dart';
 import '../models/order_offers.dart';
 import '../models/restaurant_branch.dart';
 import '../models/restaurant_info.dart';
+import '../models/restaurant_table.dart';
 import '../models/reservation.dart';
 
 class AdminRepository {
@@ -74,6 +75,7 @@ class AdminRepository {
   static final Map<String, List<Map<String, dynamic>>> _demoOrderItems = {};
   static final List<Map<String, dynamic>> _localReservations = [];
   static Map<String, dynamic> _demoOffers = const OrderOffers().toMap();
+  static final List<Map<String, dynamic>> _demoTables = _sampleTables();
   static Map<String, dynamic> _demoRestaurantInfo = const RestaurantInfo()
       .toMap();
 
@@ -148,17 +150,195 @@ class AdminRepository {
   Future<List<Map<String, dynamic>>> reservations() async {
     if (isDemo) return _copyRows(_localReservations);
     final yesterday = DateTime.now().subtract(const Duration(days: 1));
-    final rows = await _client
-        .from('reservations')
-        .select(
-          'id,reservation_number,branch_id,customer_name,customer_phone,reservation_date,reservation_time,guests,is_family_section,notes,status',
-        )
-        .gte('reservation_date', yesterday.toIso8601String().substring(0, 10))
-        .order('reservation_date')
-        .order('reservation_time')
-        .limit(200);
-    return _maps(rows);
+    const columns =
+        'id,reservation_number,branch_id,customer_name,customer_phone,reservation_date,reservation_time,guests,is_family_section,notes,status';
+    Future<List<Map<String, dynamic>>> load(String select) async {
+      final rows = await _client
+          .from('reservations')
+          .select(select)
+          .gte('reservation_date', yesterday.toIso8601String().substring(0, 10))
+          .order('reservation_date')
+          .order('reservation_time')
+          .limit(200);
+      return _maps(rows);
+    }
+
+    try {
+      return await load('$columns,table_id,restaurant_tables(table_number)');
+    } on PostgrestException catch (error) {
+      // Tables arrive with the 20261217100000 migration. Until it is run,
+      // bookings still load, without table numbers.
+      if (!_isMissingTablesMigration(error)) rethrow;
+      return load(columns);
+    }
   }
+
+  static bool _isMissingTablesMigration(PostgrestException error) {
+    final message = error.message;
+    return message.contains('table_id') ||
+        message.contains('restaurant_tables') ||
+        message.contains('booked_table_ids');
+  }
+
+  /// A branch's tables, by table number. Customers get only tables that are
+  /// on; [includeInactive] is for the admin. Empty until the tables
+  /// migration has been run.
+  Future<List<RestaurantTable>> tables(
+    String branchId, {
+    bool includeInactive = false,
+  }) async {
+    if (isDemo) {
+      return _demoTables
+          .map(RestaurantTable.fromMap)
+          .where(
+            (table) =>
+                table.branchId == branchId &&
+                (includeInactive || table.isActive),
+          )
+          .toList()
+        ..sort((a, b) => a.number.compareTo(b.number));
+    }
+    try {
+      var query = _client
+          .from('restaurant_tables')
+          .select(
+            'id,branch_id,table_number,seats,grid_row,grid_col,is_family,is_active',
+          )
+          .eq('branch_id', branchId);
+      if (!includeInactive) query = query.eq('is_active', true);
+      final rows = await query.order('table_number');
+      return _maps(rows).map(RestaurantTable.fromMap).toList();
+    } on PostgrestException catch (error) {
+      if (!includeInactive && _isMissingTablesMigration(error)) {
+        return const [];
+      }
+      rethrow;
+    }
+  }
+
+  /// Ids of the tables booked within two hours of [date] at [time]
+  /// (`HH:MM`).
+  Future<Set<String>> bookedTableIds({
+    required String branchId,
+    required DateTime date,
+    required String time,
+    String? exceptReservationId,
+  }) async {
+    if (isDemo) {
+      final parts = time.split(':');
+      final wanted = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        int.parse(parts[0]),
+        int.parse(parts[1]),
+      );
+      return _localReservations
+          .map(Reservation.fromMap)
+          .where(
+            (reservation) =>
+                reservation.id != exceptReservationId &&
+                reservation.branchId == branchId &&
+                reservation.tableId.isNotEmpty &&
+                (reservation.status == 'pending' ||
+                    reservation.status == 'confirmed') &&
+                bookingsOverlap(reservation.dateTime, wanted),
+          )
+          .map((reservation) => reservation.tableId)
+          .toSet();
+    }
+    try {
+      final rows = await _client.rpc(
+        'booked_table_ids',
+        params: {
+          'p_branch_id': branchId,
+          'p_date': _isoDate(date),
+          'p_time': time,
+        },
+      );
+      return (rows as List).map((row) => row.toString()).toSet();
+    } on PostgrestException catch (error) {
+      if (_isMissingTablesMigration(error)) return const {};
+      rethrow;
+    }
+  }
+
+  /// Admins only. Adds a table, or changes the one with [id].
+  Future<void> saveTable(RestaurantTable table, {String? id}) async {
+    if (isDemo) {
+      if (id == null) {
+        _demoTables.add({
+          ...table.toValues(),
+          'id': 'demo_table_${DateTime.now().microsecondsSinceEpoch}',
+        });
+      } else {
+        final index = _demoTables.indexWhere((row) => row['id'] == id);
+        if (index >= 0) _demoTables[index] = {...table.toValues(), 'id': id};
+      }
+      return;
+    }
+    if (id == null) {
+      await _client.from('restaurant_tables').insert(table.toValues());
+    } else {
+      await _client
+          .from('restaurant_tables')
+          .update(table.toValues())
+          .eq('id', id);
+    }
+  }
+
+  /// Admins only. Bookings for the table keep their date and time but lose
+  /// the table.
+  Future<void> deleteTable(String id) async {
+    if (isDemo) {
+      _demoTables.removeWhere((row) => row['id'] == id);
+      for (final row in _localReservations) {
+        if (row['table_id'] == id) {
+          row
+            ..remove('table_id')
+            ..remove('table_number');
+        }
+      }
+      return;
+    }
+    await _client.from('restaurant_tables').delete().eq('id', id);
+  }
+
+  /// A sample dining room for each demo branch, so the map can be tried
+  /// without a database. Tables 7 to 9 are in the family section.
+  static List<Map<String, dynamic>> _sampleTables() {
+    const layout = [
+      // number, seats, row, column, family
+      (1, 2, 0, 0, false),
+      (2, 2, 0, 2, false),
+      (3, 4, 0, 4, false),
+      (4, 4, 1, 1, false),
+      (5, 6, 1, 3, false),
+      (6, 4, 1, 5, false),
+      (7, 6, 3, 0, true),
+      (8, 8, 3, 2, true),
+      (9, 4, 3, 4, true),
+    ];
+    return [
+      for (final branch in restaurantBranches)
+        for (final (number, seats, row, column, family) in layout)
+          {
+            'id': '${branch.id}_table_$number',
+            'branch_id': branch.id,
+            'table_number': number,
+            'seats': seats,
+            'grid_row': row,
+            'grid_col': column,
+            'is_family': family,
+            'is_active': true,
+          },
+    ];
+  }
+
+  static String _isoDate(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
 
   Future<void> saveLocalReservation(Reservation reservation) async {
     _localReservations.removeWhere((row) => row['id'] == reservation.id);
@@ -332,24 +512,29 @@ class AdminRepository {
     }
     const contact =
         'whatsapp_number,instagram_url,snapchat_url,tiktok_url,vat_number';
-    try {
-      final row = await _client
-          .from('restaurant_settings')
-          .select(
-            '$contact,delivery_fee_sar,free_delivery_min_sar,'
-            'free_item_offers,meal_card_enabled,meal_card_meals',
-          )
-          .maybeSingle();
-      return row == null ? null : Map<String, dynamic>.from(row);
-    } on PostgrestException catch (error) {
-      // The offer columns arrive with the 20261217 migration.
-      if (!error.message.contains('does not exist')) rethrow;
-      final row = await _client
-          .from('restaurant_settings')
-          .select(contact)
-          .maybeSingle();
-      return row == null ? null : Map<String, dynamic>.from(row);
+    const offers =
+        'delivery_fee_sar,free_delivery_min_sar,free_item_offers,'
+        'meal_card_enabled,meal_card_meals';
+    // Newest first: delivery apps arrive with the 20261217100000 migration,
+    // offers with 20261217000000. Older databases get fewer columns.
+    const columnSets = [
+      '$contact,$offers,delivery_apps',
+      '$contact,$offers',
+      contact,
+    ];
+    for (var i = 0; i < columnSets.length; i++) {
+      try {
+        final row = await _client
+            .from('restaurant_settings')
+            .select(columnSets[i])
+            .maybeSingle();
+        return row == null ? null : Map<String, dynamic>.from(row);
+      } on PostgrestException catch (error) {
+        final isLast = i == columnSets.length - 1;
+        if (isLast || !error.message.contains('does not exist')) rethrow;
+      }
     }
+    return null;
   }
 
   /// Admins only: delivery fee, free delivery, free items and meal card.
@@ -394,6 +579,14 @@ class AdminRepository {
   static void resetDemoRestaurantInfo() {
     _demoRestaurantInfo = const RestaurantInfo().toMap();
     _demoOffers = const OrderOffers().toMap();
+  }
+
+  /// Resets Local Demo Mode tables and reservations. For tests.
+  static void resetDemoTables() {
+    _demoTables
+      ..clear()
+      ..addAll(_sampleTables());
+    _localReservations.clear();
   }
 
   static List<Map<String, dynamic>> _copyRows(

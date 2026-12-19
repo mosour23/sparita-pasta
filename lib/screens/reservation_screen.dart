@@ -8,10 +8,12 @@ import '../data/reservation_service.dart';
 import '../data/supabase_config.dart';
 import '../l10n/app_localizations.dart';
 import '../models/reservation.dart';
+import '../models/restaurant_table.dart';
 import '../providers/branch_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../utils/form_validators.dart';
+import '../widgets/table_map.dart';
 
 class ReservationScreen extends StatefulWidget {
   const ReservationScreen({super.key});
@@ -29,6 +31,17 @@ class _ReservationScreenState extends State<ReservationScreen> {
   bool _saving = false;
   bool _submitted = false;
   String? _branchId;
+
+  // Table map. Shown when the branch has tables; picking one is optional.
+  bool _pickTable = false;
+  String? _tableId;
+  String? _tablesBranchId;
+  List<RestaurantTable> _tables = const [];
+  Set<String> _bookedTableIds = const {};
+  bool _checkingTables = false;
+  int _tablesRequest = 0;
+  int _bookedRequest = 0;
+
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
@@ -48,7 +61,10 @@ class _ReservationScreenState extends State<ReservationScreen> {
       firstDate: today,
       lastDate: today.add(const Duration(days: 365)),
     );
-    if (selected != null) setState(() => _date = selected);
+    if (selected != null) {
+      setState(() => _date = selected);
+      _loadBookedTables();
+    }
   }
 
   Future<void> _chooseTime() async {
@@ -57,7 +73,127 @@ class _ReservationScreenState extends State<ReservationScreen> {
       initialTime: _time,
       helpText: context.l10n.text('Choose a reservation time'),
     );
-    if (selected != null) setState(() => _time = selected);
+    if (selected != null) {
+      setState(() => _time = selected);
+      _loadBookedTables();
+    }
+  }
+
+  AdminRepository get _tablesSource {
+    final client = SupabaseConfig.client;
+    return client == null ? AdminRepository.demo() : AdminRepository(client);
+  }
+
+  String get _timeValue =>
+      '${_time.hour.toString().padLeft(2, '0')}:${_time.minute.toString().padLeft(2, '0')}';
+
+  RestaurantTable? get _selectedTable =>
+      _tables.where((table) => table.id == _tableId).firstOrNull;
+
+  bool get _branchHasFamilyTables => _tables.any((table) => table.isFamily);
+
+  bool _fits(RestaurantTable table) => table.fits(
+    guests: _guests,
+    familySection: _familySection,
+    branchHasFamilyTables: _branchHasFamilyTables,
+  );
+
+  /// Loads the branch's tables, then which of them are booked.
+  Future<void> _loadTables(String branchId) async {
+    _tablesBranchId = branchId;
+    final request = ++_tablesRequest;
+    List<RestaurantTable> tables;
+    try {
+      tables = await _tablesSource.tables(branchId);
+    } catch (_) {
+      // No map rather than a broken booking form.
+      tables = const [];
+    }
+    if (!mounted || request != _tablesRequest) return;
+    setState(() {
+      _tables = tables;
+      _bookedTableIds = const {};
+      if (_selectedTable == null) _tableId = null;
+    });
+    await _loadBookedTables();
+  }
+
+  /// Which tables are booked near the chosen date and time.
+  Future<void> _loadBookedTables() async {
+    final branchId = _tablesBranchId;
+    if (branchId == null || _tables.isEmpty) return;
+    final request = ++_bookedRequest;
+    setState(() => _checkingTables = true);
+    Set<String> booked;
+    try {
+      booked = await _tablesSource.bookedTableIds(
+        branchId: branchId,
+        date: _date,
+        time: _timeValue,
+      );
+    } catch (_) {
+      booked = const {};
+    }
+    if (!mounted || request != _bookedRequest) return;
+    setState(() {
+      _bookedTableIds = booked;
+      _checkingTables = false;
+    });
+    _dropUnfitTable();
+  }
+
+  /// Clears the picked table when it no longer suits the booking.
+  void _dropUnfitTable() {
+    final table = _selectedTable;
+    if (table == null) return;
+    if (_fits(table) && !_bookedTableIds.contains(table.id)) return;
+    setState(() => _tableId = null);
+    _showMessage(
+      context.l10n.text(
+        'Your table no longer fits this booking, so it was cleared. Please pick another one.',
+      ),
+    );
+  }
+
+  TableSpot _spotOf(RestaurantTable table) {
+    if (table.id == _tableId) return TableSpot.selected;
+    if (_bookedTableIds.contains(table.id)) return TableSpot.taken;
+    if (!_fits(table)) return TableSpot.unsuitable;
+    return TableSpot.free;
+  }
+
+  void _onTableTap(RestaurantTable table) {
+    final l10n = context.l10n;
+    switch (_spotOf(table)) {
+      case TableSpot.selected:
+        setState(() => _tableId = null);
+      case TableSpot.free:
+        HapticFeedback.selectionClick();
+        setState(() => _tableId = table.id);
+      case TableSpot.taken:
+        _showMessage(
+          l10n.text(
+            'This table is booked at that time. Please choose another one.',
+          ),
+        );
+      case TableSpot.unsuitable || TableSpot.off:
+        _showMessage(
+          _guests > table.seats
+              ? l10n.tableTooSmall(table.seats)
+              : l10n.text('Please choose a table in the family section.'),
+        );
+    }
+  }
+
+  String _tableLabel(RestaurantTable table) {
+    final l10n = context.l10n;
+    final state = switch (_spotOf(table)) {
+      TableSpot.free => 'Available',
+      TableSpot.selected => 'Your pick',
+      TableSpot.taken => 'Booked',
+      TableSpot.unsuitable || TableSpot.off => 'Not suitable',
+    };
+    return '${l10n.tableSummary(table.number, table.seats)}, ${l10n.text(state)}';
   }
 
   DateTime get _selectedDateTime =>
@@ -125,6 +261,8 @@ class _ReservationScreenState extends State<ReservationScreen> {
       customerName: _nameController.text.trim(),
       customerPhone: FormValidators.normalizePhone(_phoneController.text),
       branchId: branch.id,
+      tableId: _selectedTable?.id ?? '',
+      tableNumber: _selectedTable?.number,
     );
 
     final ReservationService? service = SupabaseConfig.reservationService;
@@ -140,6 +278,10 @@ class _ReservationScreenState extends State<ReservationScreen> {
         if (!mounted) return;
         setState(() => _saving = false);
         HapticFeedback.heavyImpact();
+        if (reservation.tableId.isNotEmpty) {
+          // The table may have just been taken: show the map as it is now.
+          _loadBookedTables();
+        }
         _showMessage(
           l10n.text(
             error is ReservationSubmissionException
@@ -151,7 +293,11 @@ class _ReservationScreenState extends State<ReservationScreen> {
       }
     }
     if (!mounted) return;
-    setState(() => _saving = false);
+    setState(() {
+      _saving = false;
+      _tableId = null;
+    });
+    _loadBookedTables();
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -194,6 +340,14 @@ class _ReservationScreenState extends State<ReservationScreen> {
               l10n.text(branch.localizedName(l10n.isArabic)),
               textAlign: TextAlign.center,
             ),
+            if (reservation.tableNumber != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                l10n.tableNumber(reservation.tableNumber!),
+                textAlign: TextAlign.center,
+                style: Theme.of(dialogContext).textTheme.titleSmall,
+              ),
+            ],
             if (reservationNumber.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(
@@ -230,6 +384,84 @@ class _ReservationScreenState extends State<ReservationScreen> {
     );
   }
 
+  Widget _buildTableSection(BuildContext context) {
+    final l10n = context.l10n;
+    final textTheme = Theme.of(context).textTheme;
+    final selected = _selectedTable;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: [
+            ChoiceChip(
+              label: Text(l10n.text('Let the restaurant choose')),
+              selected: !_pickTable,
+              onSelected: (_) => setState(() {
+                _pickTable = false;
+                _tableId = null;
+              }),
+            ),
+            ChoiceChip(
+              label: Text(l10n.text('Pick on the map')),
+              selected: _pickTable,
+              onSelected: (_) => setState(() => _pickTable = true),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        if (!_pickTable)
+          Text(
+            l10n.text('The restaurant will choose a table for you.'),
+            style: textTheme.bodySmall,
+          )
+        else ...[
+          if (_checkingTables) ...[
+            Text(
+              l10n.text('Checking which tables are free…'),
+              style: textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            const LinearProgressIndicator(minHeight: 2),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          TableMap(
+            tables: _tables,
+            spotOf: _spotOf,
+            labelOf: _tableLabel,
+            onTableTap: _onTableTap,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          TableMapLegend(
+            entries: [
+              (TableSpot.free, l10n.text('Available')),
+              (TableSpot.selected, l10n.text('Your pick')),
+              (TableSpot.taken, l10n.text('Booked')),
+              (TableSpot.unsuitable, l10n.text('Not suitable')),
+            ],
+          ),
+          if (_familySection && _branchHasFamilyTables) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              l10n.text('Family section tables show the family icon.'),
+              style: textTheme.bodySmall,
+            ),
+          ],
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            selected == null
+                ? l10n.text('Tap a free table to choose it.')
+                : l10n.tableSummary(selected.number, selected.seats),
+            style: selected == null
+                ? textTheme.bodySmall
+                : textTheme.titleSmall?.copyWith(color: AppColors.primary),
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -245,6 +477,14 @@ class _ReservationScreenState extends State<ReservationScreen> {
               )
               .id;
     String? localized(String? key) => key == null ? null : l10n.text(key);
+    if (selectedBranchId != null && selectedBranchId != _tablesBranchId) {
+      _tablesBranchId = selectedBranchId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _tablesBranchId == selectedBranchId) {
+          _loadTables(selectedBranchId);
+        }
+      });
+    }
     return Scaffold(
       appBar: AppBar(title: Text(l10n.text('Reserve a Table'))),
       body: Center(
@@ -344,7 +584,10 @@ class _ReservationScreenState extends State<ReservationScreen> {
                             IconButton.filledTonal(
                               tooltip: l10n.text('Remove one guest'),
                               onPressed: _guests > 1
-                                  ? () => setState(() => _guests--)
+                                  ? () {
+                                      setState(() => _guests--);
+                                      _dropUnfitTable();
+                                    }
                                   : null,
                               icon: const Icon(Icons.remove_rounded),
                             ),
@@ -363,7 +606,10 @@ class _ReservationScreenState extends State<ReservationScreen> {
                             IconButton.filledTonal(
                               tooltip: l10n.text('Add one guest'),
                               onPressed: _guests < 12
-                                  ? () => setState(() => _guests++)
+                                  ? () {
+                                      setState(() => _guests++);
+                                      _dropUnfitTable();
+                                    }
                                   : null,
                               icon: const Icon(Icons.add_rounded),
                             ),
@@ -373,8 +619,10 @@ class _ReservationScreenState extends State<ReservationScreen> {
                         SwitchListTile.adaptive(
                           contentPadding: EdgeInsets.zero,
                           value: _familySection,
-                          onChanged: (value) =>
-                              setState(() => _familySection = value),
+                          onChanged: (value) {
+                            setState(() => _familySection = value);
+                            _dropUnfitTable();
+                          },
                           title: Text(
                             l10n.text('Family Section (Privacy)'),
                             style: Theme.of(context).textTheme.titleSmall,
@@ -392,6 +640,14 @@ class _ReservationScreenState extends State<ReservationScreen> {
                       ],
                     ),
                   ),
+                  if (_tables.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    _ReservationSectionCard(
+                      title: l10n.text('Your table'),
+                      icon: Icons.table_restaurant_rounded,
+                      child: _buildTableSection(context),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   _ReservationSectionCard(
                     title: l10n.text('Your details'),
@@ -457,7 +713,11 @@ class _ReservationScreenState extends State<ReservationScreen> {
                                 )
                                 .toList(),
                             onChanged: (id) {
-                              if (id != null) setState(() => _branchId = id);
+                              if (id == null || id == _branchId) return;
+                              setState(() {
+                                _branchId = id;
+                                _tableId = null;
+                              });
                             },
                           ),
                       ],

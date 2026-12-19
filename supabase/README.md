@@ -67,6 +67,7 @@ the starting menu. They must be run **in this order**:
 | 2 | [`20261214000000_customers_orders_reservations.sql`](migrations/20261214000000_customers_orders_reservations.sql) | Customer profiles, reservations, loyalty points, promo codes, the menu photo store, and the checked functions the app uses to place orders and reservations |
 | 3 | [`20261215000000_vat_and_restaurant_settings.sql`](migrations/20261215000000_vat_and_restaurant_settings.sql) | 15% VAT saved with every order (existing orders are filled in too), and the contact settings: WhatsApp, Instagram, Snapchat, TikTok and the VAT registration number |
 | 4 | [`20261217000000_owner_deals_boxes_rewards.sql`](migrations/20261217000000_owner_deals_boxes_rewards.sql) | The owner's September wishes: deal prices (Flash Deals), the Boxes category with the Mystery Box and Family Box, the offers the admin sets (delivery fee, free delivery, free items by order total) and the meal card. Points are no longer given or spent |
+| 5 | [`20261217100000_tables_and_delivery_apps.sql`](migrations/20261217100000_tables_and_delivery_apps.sql) | The table map for bookings (tables per branch, with seats, family section and place on the map; a table can't be double-booked within 2 hours) and the delivery app links shown on Home |
 
 For each file:
 
@@ -84,13 +85,15 @@ select
   (select count(*) from public.menu_items) as dishes,
   (select count(*) from public.branches) as branches,
   (select count(*) from public.categories) as categories,
-  (select count(*) from public.restaurant_settings) as settings;
+  (select count(*) from public.restaurant_settings) as settings,
+  (select count(*) from public.restaurant_tables) as tables;
 ```
 
-You should see `38` dishes, `2` branches, `6` categories and `1` settings row.
+You should see `38` dishes, `2` branches, `6` categories, `1` settings row
+and `0` tables. The owner adds the tables in the admin area (Part 7, step 7).
 
 **Already set up before December 2026?** If you ran files 1 and 2 earlier,
-you only need to run the files you haven't run yet (3 and 4). Your existing
+you only need to run the files you haven't run yet (3, 4 and 5). Your existing
 orders get their VAT filled in automatically.
 
 **Review the starting data with the owner.** The menu, prices, Arabic names,
@@ -254,16 +257,43 @@ admin → Branches → Edit**). Paste the branch's share link from Google Maps
 (it starts with `https://maps.app.goo.gl/`) for an exact pin; plain address
 text is searched instead.
 
-### 7. Reservation
-1. As a customer, open **Reserve**, choose a future date and time, fill in
-   name, phone and branch, and confirm.
+### 7. Tables and reservation
+1. As the owner (admin), open **Restaurant admin → Tables**. Pick the branch,
+   then tap an empty place on the map (or **Add a table**). Enter the table
+   number, the seats, and whether it is in the family section, then press
+   **Save table**. Add every table in the hall the same way; tap a table to
+   change or move it. Switch off **Shown to customers** for a table that is
+   out of use. Until a branch has tables, customers simply don't see the map
+   and the restaurant chooses the table, as before.
+2. As a customer, open **Reserve**, choose a future date and time, fill in
+   name, phone and branch. Under **Your table**, choose **Pick on the map**,
+   tap a free table, and confirm.
+3. On a second phone (or after the first booking), pick the same branch, date
+   and time.
 
-**Expected:** "Reservation request sent" with a number like `RS-1A2B3C4D`.
-In the admin area, **Reservations** shows the booking with the name, phone
-and branch. Staff can set it to Confirmed, Completed, No-show or Cancelled.
+**Expected:** "Reservation request sent" with a number like `RS-1A2B3C4D` and
+the table number. In the admin area, **Reservations** shows the booking with
+the name, phone, branch and table. Staff can set it to Confirmed, Completed,
+No-show or Cancelled. In step 3 the same table shows as **Booked**; a table
+stays booked for 2 hours either side of the booking time, unless the booking
+is cancelled. Tables too small for the party, or outside the family section
+when the customer asks for it, show as **Not suitable**.
+
+### 7b. Delivery apps
+1. As the owner, open **Restaurant admin → Contact & VAT**, scroll to
+   **Delivery apps** and press **Add a delivery app**.
+2. Enter the app's name (for example Jahez or HungerStation) and the
+   restaurant's own page link in that app (it must start with `https://`),
+   then press **Save**. Switch off **Shown on Home** to hide an app without
+   deleting it.
+3. As a customer, open **Home**.
+
+**Expected:** an **Also on delivery apps** card with an **Order on …** button
+for each app that is switched on. Each button opens that app's link. With no
+apps added, the card doesn't show.
 
 ### 8. Arabic
-Switch the app to Arabic and repeat steps 1, 5 and 7.
+Switch the app to Arabic and repeat steps 1, 5, 7 and 7b.
 
 **Expected:** all text is in Arabic and laid out right to left.
 
@@ -303,6 +333,8 @@ from public.profiles order by updated_at desc limit 10;
 | Menu shows only demo dishes | The migrations were not run, or failed | Run Part 3 again and check the counts |
 | **Contact & VAT** says "Settings not found" | File 3 was not run | Run file 3 from Part 3 |
 | **Offers** says "Offer settings not found" | File 4 was not run | Run file 4 from Part 3 |
+| **Tables** says "Tables not set up", or **Contact & VAT** says to run the tables and delivery apps migration | File 5 was not run | Run file 5 from Part 3 |
+| A customer sees "That table was just booked for this time" | Someone else booked that table for a time within 2 hours | Expected. The customer picks another table |
 | Saving **Contact & VAT** says it was not saved | The account is staff, not admin | Log in with the owner's admin account (Part 4) |
 | "Something in your cart is no longer available" | A dish or option was switched off in the admin area | Expected. The customer removes it and tries again |
 | "You have placed several orders in a short time" | More than 5 orders in 10 minutes from one phone | Expected spam protection. Wait 10 minutes |

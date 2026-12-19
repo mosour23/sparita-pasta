@@ -1,3 +1,4 @@
+import 'delivery_app_link.dart';
 import 'order_offers.dart';
 
 /// Restaurant-wide contact links, VAT registration number and offers. The admin
@@ -11,6 +12,8 @@ class RestaurantInfo {
     this.tiktokUrl = '',
     this.vatNumber = '',
     this.offers = const OrderOffers(),
+    this.deliveryApps = const [],
+    this.deliveryAppsSupported = true,
   });
 
   factory RestaurantInfo.fromMap(Map<String, dynamic> map) => RestaurantInfo(
@@ -23,6 +26,9 @@ class RestaurantInfo {
     offers: map.containsKey('free_item_offers')
         ? OrderOffers.fromMap(map)
         : OrderOffers.none,
+    // Before the 20261217100000 migration the row has no delivery apps.
+    deliveryApps: DeliveryAppLink.listFrom(map['delivery_apps']),
+    deliveryAppsSupported: map.containsKey('delivery_apps'),
   );
 
   /// +966 50 000 0000, until the owner sets the real number.
@@ -40,6 +46,17 @@ class RestaurantInfo {
   /// Delivery fee, free delivery, free items and the meal card.
   final OrderOffers offers;
 
+  /// The restaurant's pages on delivery apps, in the admin's order.
+  final List<DeliveryAppLink> deliveryApps;
+
+  /// False until the delivery apps migration has been run, so saving the
+  /// contact settings does not ask for a column the database lacks.
+  final bool deliveryAppsSupported;
+
+  /// The apps Home shows a button for.
+  List<DeliveryAppLink> get visibleDeliveryApps =>
+      deliveryApps.where((app) => app.isVisible).toList();
+
   RestaurantInfo copyWith({OrderOffers? offers}) => RestaurantInfo(
     whatsappNumber: whatsappNumber,
     instagramUrl: instagramUrl,
@@ -47,15 +64,20 @@ class RestaurantInfo {
     tiktokUrl: tiktokUrl,
     vatNumber: vatNumber,
     offers: offers ?? this.offers,
+    deliveryApps: deliveryApps,
+    deliveryAppsSupported: deliveryAppsSupported,
   );
 
-  /// Contact fields only; offers are saved with [OrderOffers.toMap].
+  /// Contact fields and delivery apps; offers are saved with
+  /// [OrderOffers.toMap].
   Map<String, dynamic> toMap() => {
     'whatsapp_number': whatsappNumber,
     'instagram_url': instagramUrl,
     'snapchat_url': snapchatUrl,
     'tiktok_url': tiktokUrl,
     'vat_number': vatNumber,
+    if (deliveryAppsSupported)
+      'delivery_apps': deliveryApps.map((app) => app.toMap()).toList(),
   };
 
   /// A `wa.me` chat link, or null when no number is set.

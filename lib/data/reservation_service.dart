@@ -60,6 +60,9 @@ Map<String, dynamic> buildCreateReservationParams(Reservation reservation) {
     'p_guests': reservation.guests,
     'p_is_family_section': reservation.isFamilySection,
     'p_notes': reservation.notes,
+    // Sent only when a table was picked, so bookings without one still work
+    // on a database that has not had the tables migration.
+    if (reservation.tableId.isNotEmpty) 'p_table_id': reservation.tableId,
   };
 }
 
@@ -74,6 +77,15 @@ String reservationErrorMessage(Object error) {
   }
   if (detail.contains('Branch not available')) {
     return 'This branch is not taking reservations right now. Please choose another branch.';
+  }
+  if (detail.contains('Table already booked')) {
+    return 'That table was just booked for this time. Please choose another table.';
+  }
+  if (detail.contains('Table too small')) {
+    return 'That table is too small for your party. Please choose a bigger table.';
+  }
+  if (detail.contains('Table not available')) {
+    return 'That table is not available. Please choose another table.';
   }
   if (detail.contains('Sign-in required') || error is AuthException) {
     return connectionProblemMessage;

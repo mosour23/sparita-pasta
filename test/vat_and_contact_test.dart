@@ -328,15 +328,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('رقم واتساب'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('حفظ'),
-      200,
-      scrollable: find
+    // Found once: the WhatsApp field scrolls out of the list on the way down.
+    final list = tester.widget<Scrollable>(
+      find
           .ancestor(
             of: find.text('رقم واتساب'),
             matching: find.byType(Scrollable),
           )
           .first,
+    );
+    await tester.scrollUntilVisible(
+      find.text('حفظ'),
+      200,
+      scrollable: find.byWidget(list),
     );
     expect(tester.takeException(), isNull);
   });
