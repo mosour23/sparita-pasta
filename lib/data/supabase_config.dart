@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'customer_orders_service.dart';
 import 'customer_session.dart';
 import 'loyalty_service.dart';
 import 'order_service.dart';
@@ -108,6 +109,23 @@ class SupabaseConfig {
   /// Lets tests check connected ratings without a Supabase project.
   @visibleForTesting
   static RatingService? debugRatingServiceOverride;
+
+  /// The customer's own orders: from the database when connected, from
+  /// this phone in demo mode.
+  static CustomerOrdersService get customerOrdersService {
+    final override = debugCustomerOrdersServiceOverride;
+    if (override != null) return override;
+    final supabase = client;
+    if (supabase == null) return const DemoCustomerOrdersService();
+    return SupabaseCustomerOrdersService(
+      supabase,
+      ensureSignedIn: ensureCustomerSignedIn,
+    );
+  }
+
+  /// Lets tests check the order list without a Supabase project.
+  @visibleForTesting
+  static CustomerOrdersService? debugCustomerOrdersServiceOverride;
 
   /// Why the last customer sign-in failed, or null.
   static String? get customerSignInError => _customerSession?.lastError;

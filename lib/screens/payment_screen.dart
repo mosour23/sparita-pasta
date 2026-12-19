@@ -363,13 +363,19 @@ Future<void> completeLocalDemoOrder(
   context.read<LoyaltyProvider>()
     ..demoOrderCompleted()
     ..clearRedeemedReward();
-  await showDemoOrderSuccessDialog(context, order: order, items: items);
+  final track = await showDemoOrderSuccessDialog(
+    context,
+    order: order,
+    items: items,
+  );
   if (context.mounted) {
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    final navigator = Navigator.of(context)..popUntil((route) => route.isFirst);
+    if (track) navigator.pushNamed('/my-orders');
   }
 }
 
-Future<void> showDemoOrderSuccessDialog(
+/// Returns true when the customer chose to follow the order.
+Future<bool> showDemoOrderSuccessDialog(
   BuildContext context, {
   required Map<String, dynamic> order,
   List<Map<String, dynamic>> items = const [],
@@ -406,7 +412,7 @@ Future<void> showDemoOrderSuccessDialog(
       )?.info.vatNumber ??
       '';
 
-  await showDialog<void>(
+  final track = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
     builder: (dialogContext) => AlertDialog(
@@ -534,13 +540,18 @@ Future<void> showDemoOrderSuccessDialog(
         ),
       ),
       actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: Text(context.l10n.text('Track my order')),
+        ),
         FilledButton(
-          onPressed: () => Navigator.of(dialogContext).pop(),
+          onPressed: () => Navigator.of(dialogContext).pop(false),
           child: Text(context.l10n.text('Back to Home')),
         ),
       ],
     ),
   );
+  return track ?? false;
 }
 
 class _ConfirmationValue extends StatelessWidget {

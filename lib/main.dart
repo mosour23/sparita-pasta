@@ -8,6 +8,7 @@ import 'data/supabase_config.dart';
 import 'screens/admin_screen.dart';
 import 'screens/cart_screen.dart';
 import 'screens/checkout_screen.dart';
+import 'screens/my_orders_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/rate_dishes_screen.dart';
 import 'screens/reservation_screen.dart';
@@ -84,6 +85,7 @@ class RestaurantApp extends StatelessWidget {
             '/reservation': (_) => const ReservationScreen(),
             '/admin': (_) => const AdminScreen(),
             '/rate-dishes': (_) => const RateDishesScreen(),
+            '/my-orders': (_) => const MyOrdersScreen(),
           },
         ),
       ),

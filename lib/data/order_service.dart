@@ -98,7 +98,8 @@ String orderErrorMessage(Object error) {
   if (detail.contains('Table not available')) {
     return tableUnavailableMessage;
   }
-  if (detail.contains('Branch not available')) {
+  if (detail.contains('Branch not available') ||
+      detail.contains('Branch closed')) {
     return 'This branch is not taking orders right now. Please choose another branch.';
   }
   if (detail.contains('Not enough meal stamps') ||

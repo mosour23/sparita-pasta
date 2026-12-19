@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'operations_arabic.dart';
+
 class AppLocalizations {
   const AppLocalizations(this.locale);
 
@@ -7,8 +9,9 @@ class AppLocalizations {
 
   bool get isArabic => locale.languageCode == 'ar';
 
-  String text(String english) =>
-      isArabic ? _arabic[english] ?? english : english;
+  String text(String english) => isArabic
+      ? _arabic[english] ?? operationsArabic[english] ?? english
+      : english;
 
   String cravingQuestion(String firstName) => isArabic
       ? 'ما الذي تشتهيه يا $firstName؟'

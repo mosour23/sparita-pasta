@@ -51,6 +51,40 @@ class CartProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Adds [quantity] of a dish with its options and note, joining a line
+  /// that already has the same dish and options. Used to order again.
+  void addLine(
+    FoodItemModel item, {
+    List<String> selectedOptions = const [],
+    int quantity = 1,
+    String specialInstructions = '',
+  }) {
+    if (quantity <= 0) return;
+    final normalizedOptions = [...selectedOptions]..sort();
+    final int existingIndex = _items.indexWhere(
+      (line) =>
+          line.item.id == item.id &&
+          listEquals(line.selectedOptions, normalizedOptions),
+    );
+    if (existingIndex == -1) {
+      _items.add(
+        CartItem(
+          item: item,
+          selectedOptions: normalizedOptions,
+          quantity: quantity,
+          specialInstructions: specialInstructions,
+        ),
+      );
+    } else {
+      final line = _items[existingIndex];
+      line.quantity += quantity;
+      if (line.specialInstructions.isEmpty) {
+        line.specialInstructions = specialInstructions;
+      }
+    }
+    notifyListeners();
+  }
+
   void removeItem(String itemId) {
     _items.removeWhere((line) => line.cartKey == itemId);
     notifyListeners();
