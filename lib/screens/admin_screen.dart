@@ -687,7 +687,7 @@ class _OrdersTabState extends State<_OrdersTab> {
                   subtitle: Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
-                      '${order['customer_name'] ?? (ar ? 'عميل' : 'Customer')} · ${order['fulfillment_type'] ?? ''}\n${_dateLabel(order['created_at'])} · ${SaudiFormatters.formatSar((order['total_sar'] as num?)?.toDouble() ?? 0, arabic: ar)}',
+                      '${order['customer_name'] ?? (ar ? 'عميل' : 'Customer')} · ${_orderTypeText(order, ar)}\n${_dateLabel(order['created_at'])} · ${SaudiFormatters.formatSar((order['total_sar'] as num?)?.toDouble() ?? 0, arabic: ar)}',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
@@ -1146,8 +1146,26 @@ const _statuses = [
   'cancelled',
 ];
 
+/// The order type for the Orders list, with the table for dine-in orders,
+/// such as "Dine-in · Table 5".
+String _orderTypeText(Map<String, dynamic> order, bool arabic) {
+  final type = order['fulfillment_type']?.toString() ?? '';
+  final details = order['delivery_details'];
+  final table = int.tryParse(
+    (details is Map ? details['table_number'] : null)?.toString() ??
+        order['table_number']?.toString() ??
+        '',
+  );
+  if (table == null) return type;
+  return [
+    if (type.isNotEmpty) type,
+    arabic ? 'طاولة $table' : 'Table $table',
+  ].join(' · ');
+}
+
 Widget _orderDetailsTile(dynamic rawDetails) {
-  final details = Map<String, dynamic>.from(rawDetails as Map);
+  final details = Map<String, dynamic>.from(rawDetails as Map)
+    ..remove('table_id');
   final labels = <String, String>{
     'method': 'Order type',
     'address': 'Address',
@@ -1156,6 +1174,7 @@ Widget _orderDetailsTile(dynamic rawDetails) {
     'car_color': 'Car color',
     'license_plate': 'License plate',
     'pickup_location': 'Pickup location',
+    'table_number': 'Table',
   };
   final summary = details.entries
       .where((entry) => entry.value?.toString().trim().isNotEmpty == true)
@@ -1165,7 +1184,11 @@ Widget _orderDetailsTile(dynamic rawDetails) {
   return ListTile(
     dense: true,
     leading: const Icon(Icons.local_shipping_outlined),
-    title: const Text('Delivery / pickup details'),
+    title: Text(
+      details['method'] == 'Dine-in'
+          ? 'Dine-in details'
+          : 'Delivery / pickup details',
+    ),
     subtitle: Text(summary),
   );
 }
@@ -2770,6 +2793,13 @@ class _TablesTabState extends State<_TablesTab> {
               ),
               const SizedBox(height: 12),
             ],
+            _DineInSwitch(
+              key: ValueKey('dine-in-$branchId'),
+              repository: widget.repository,
+              branchId: branchId,
+              hasTables: tables.any((table) => table.isActive),
+            ),
+            const SizedBox(height: 12),
             TableMap(
               tables: tables,
               minRows: (lastRow + 2).clamp(4, RestaurantTable.mapRows),
@@ -2842,6 +2872,92 @@ class _TablesTabState extends State<_TablesTab> {
           ],
         );
       },
+    );
+  }
+}
+
+/// Admin -> Tables: lets customers at this branch order to their table.
+class _DineInSwitch extends StatefulWidget {
+  const _DineInSwitch({
+    super.key,
+    required this.repository,
+    required this.branchId,
+    required this.hasTables,
+  });
+
+  final AdminRepository repository;
+  final String branchId;
+  final bool hasTables;
+
+  @override
+  State<_DineInSwitch> createState() => _DineInSwitchState();
+}
+
+class _DineInSwitchState extends State<_DineInSwitch> {
+  bool? _enabled;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    bool enabled;
+    try {
+      enabled = await widget.repository.dineInEnabled(widget.branchId);
+    } catch (_) {
+      enabled = false;
+    }
+    if (mounted) setState(() => _enabled = enabled);
+  }
+
+  Future<void> _set(bool value) async {
+    setState(() {
+      _saving = true;
+      _enabled = value;
+    });
+    try {
+      await widget.repository.setDineInEnabled(widget.branchId, value);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _enabled = !value);
+        _showError(context, error);
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = context.l10n.isArabic;
+    final enabled = _enabled;
+    final String subtitle;
+    if (enabled == null) {
+      subtitle = ar ? 'جارٍ التحميل…' : 'Loading…';
+    } else if (!enabled) {
+      subtitle = ar
+          ? 'موقف. لا يظهر خيار "داخل المطعم" للعملاء في هذا الفرع. إذا لم يعمل المفتاح فشغّل ملف داخل المطعم في قاعدة البيانات أولًا (راجع supabase/README.md).'
+          : 'Off. Customers at this branch don\'t see Dine-in. If the switch won\'t turn on, run the dine-in migration on the database first (see supabase/README.md).';
+    } else if (!widget.hasTables) {
+      subtitle = ar
+          ? 'مفعّل، لكن يظهر للعملاء بعد أن تضيف طاولة واحدة على الأقل.'
+          : 'On, but customers see it only after you add at least one table.';
+    } else {
+      subtitle = ar
+          ? 'مفعّل. يختار العميل طاولته على الخريطة، ويظهر رقمها في الطلبات وتذكرة المطبخ. الدفع على الطاولة.'
+          : 'On. Customers pick their table on the map, and its number shows in Orders and on the kitchen ticket. They pay at the table.';
+    }
+    return Card(
+      child: SwitchListTile.adaptive(
+        secondary: const Icon(Icons.table_restaurant_rounded),
+        title: Text(ar ? 'الطلب من الطاولة (داخل المطعم)' : 'Dine-in orders'),
+        subtitle: Text(subtitle),
+        value: enabled ?? false,
+        onChanged: enabled == null || _saving ? null : _set,
+      ),
     );
   }
 }
