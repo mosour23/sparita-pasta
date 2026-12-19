@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'customer_session.dart';
 import 'loyalty_service.dart';
 import 'order_service.dart';
+import 'rating_service.dart';
 import 'reservation_service.dart';
 
 class SupabaseConfig {
@@ -90,6 +91,23 @@ class SupabaseConfig {
   /// Lets tests check connected meal card stamps without a Supabase project.
   @visibleForTesting
   static LoyaltyService? debugLoyaltyServiceOverride;
+
+  /// Dish ratings: saved to the database when connected, kept on the phone
+  /// in demo mode.
+  static RatingService get ratingService {
+    final override = debugRatingServiceOverride;
+    if (override != null) return override;
+    final supabase = client;
+    if (supabase == null) return const DemoRatingService();
+    return SupabaseRatingService(
+      supabase,
+      ensureSignedIn: ensureCustomerSignedIn,
+    );
+  }
+
+  /// Lets tests check connected ratings without a Supabase project.
+  @visibleForTesting
+  static RatingService? debugRatingServiceOverride;
 
   /// Why the last customer sign-in failed, or null.
   static String? get customerSignInError => _customerSession?.lastError;

@@ -8,6 +8,7 @@ import '../providers/cart_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../utils/saudi_formatters.dart';
+import 'dish_rating_badge.dart';
 import 'food_item_image.dart';
 
 Future<void> showFoodItemOptionsSheet(
@@ -144,6 +145,10 @@ class _FoodItemOptionsSheetState extends State<_FoodItemOptionsSheet> {
                           item.localizedDescription(arabic),
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
+                        if (item.rating > 0) ...[
+                          const SizedBox(height: 6),
+                          DishRatingBadge(item: item),
+                        ],
                         const SizedBox(height: 6),
                         Text(
                           SaudiFormatters.formatSar(

@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/category_model.dart';
+import '../models/dish_rating.dart';
 import '../models/food_item_model.dart';
 import '../models/order_offers.dart';
 import '../models/restaurant_branch.dart';
@@ -74,6 +75,7 @@ class AdminRepository {
   static final List<Map<String, dynamic>> _demoOrders = [];
   static final Map<String, List<Map<String, dynamic>>> _demoOrderItems = {};
   static final List<Map<String, dynamic>> _localReservations = [];
+  static final List<Map<String, dynamic>> _demoRatings = [];
   static Map<String, dynamic> _demoOffers = const OrderOffers().toMap();
   static final List<Map<String, dynamic>> _demoTables = _sampleTables();
   static Map<String, dynamic> _demoRestaurantInfo = const RestaurantInfo()
@@ -142,6 +144,143 @@ class AdminRepository {
     _demoOrders.removeWhere((existing) => existing['id'] == id);
     _demoOrders.insert(0, Map<String, dynamic>.from(order));
     _demoOrderItems[id] = _copyRows(items);
+  }
+
+  /// Admins only. Customers' dish ratings, newest first.
+  Future<List<DishRating>> ratings() async {
+    if (isDemo) {
+      final rows = _copyRows(_demoRatings)
+        ..sort(
+          (a, b) => (b['updated_at']?.toString() ?? '').compareTo(
+            a['updated_at']?.toString() ?? '',
+          ),
+        );
+      return rows.map(DishRating.fromMap).toList();
+    }
+    final rows = await _client
+        .from('dish_ratings')
+        .select(
+          'id,menu_item_id,stars,comment,is_hidden,created_at,updated_at,menu_items(name_en,name_ar),orders(order_number)',
+        )
+        .order('updated_at', ascending: false)
+        .limit(300);
+    return _maps(rows).map(DishRating.fromMap).toList();
+  }
+
+  /// Admins only. A hidden rating no longer counts toward the dish's average.
+  Future<void> setRatingHidden(String id, bool hidden) async {
+    if (isDemo) {
+      final index = _demoRatings.indexWhere((row) => row['id'] == id);
+      if (index >= 0) _demoRatings[index]['is_hidden'] = hidden;
+      return;
+    }
+    final rows = await _client
+        .from('dish_ratings')
+        .update({'is_hidden': hidden})
+        .eq('id', id)
+        .select('id');
+    if ((rows as List).isEmpty) {
+      throw StateError('This rating could not be changed.');
+    }
+  }
+
+  /// Demo mode: dishes from this session's demo orders that weren't
+  /// cancelled, newest first, with the demo customer's rating.
+  List<RateableDish> demoDishesToRate() {
+    final dishes = <String, RateableDish>{};
+    for (final order in _demoOrders) {
+      if (order['status'] == 'cancelled') continue;
+      final orderedAt = DateTime.tryParse(
+        order['created_at']?.toString() ?? '',
+      );
+      for (final line in _demoOrderItems[order['id']] ?? const []) {
+        final id = line['menu_item_id']?.toString() ?? '';
+        if (id.isEmpty || dishes.containsKey(id)) continue;
+        final menuRow = _demoMenuItems
+            .where((row) => row['id'] == id)
+            .firstOrNull;
+        final rating = _demoRatings
+            .where((row) => row['menu_item_id'] == id)
+            .firstOrNull;
+        dishes[id] = RateableDish(
+          menuItemId: id,
+          name:
+              menuRow?['name_en']?.toString() ??
+              line['item_name_snapshot']?.toString() ??
+              id,
+          nameArabic: menuRow?['name_ar']?.toString(),
+          imageUrl: menuRow?['image_url']?.toString(),
+          lastOrderedAt: orderedAt,
+          myStars: (rating?['stars'] as num?)?.toInt(),
+          myComment: rating?['comment']?.toString() ?? '',
+        );
+      }
+    }
+    final list = dishes.values.toList()
+      ..sort(
+        (a, b) => (b.lastOrderedAt ?? DateTime(2000)).compareTo(
+          a.lastOrderedAt ?? DateTime(2000),
+        ),
+      );
+    return list;
+  }
+
+  /// Demo mode: saves the demo customer's rating of a dish (one per dish).
+  /// Like the database, a rating the admin hid stays hidden when changed.
+  void saveDemoRating({
+    required String menuItemId,
+    required int stars,
+    String comment = '',
+  }) {
+    final menuRow = _demoMenuItems
+        .where((row) => row['id'] == menuItemId)
+        .firstOrNull;
+    final now = DateTime.now().toIso8601String();
+    final index = _demoRatings.indexWhere(
+      (row) => row['menu_item_id'] == menuItemId,
+    );
+    final orderNumber = _demoOrders
+        .where(
+          (order) =>
+              order['status'] != 'cancelled' &&
+              (_demoOrderItems[order['id']] ?? const []).any(
+                (line) => line['menu_item_id'] == menuItemId,
+              ),
+        )
+        .firstOrNull?['order_number'];
+    final values = <String, dynamic>{
+      'menu_item_id': menuItemId,
+      'dish_name': menuRow?['name_en'] ?? menuItemId,
+      'dish_name_ar': menuRow?['name_ar'],
+      'stars': stars,
+      'comment': comment,
+      'order_number': orderNumber,
+      'updated_at': now,
+    };
+    if (index >= 0) {
+      _demoRatings[index] = {..._demoRatings[index], ...values};
+    } else {
+      _demoRatings.add({
+        ...values,
+        'id': 'demo_rating_${DateTime.now().microsecondsSinceEpoch}',
+        'is_hidden': false,
+        'created_at': now,
+      });
+    }
+  }
+
+  /// Demo mode: each dish's average from ratings that aren't hidden.
+  static Map<String, RatingSummary> demoRatingSummaries() =>
+      summarizeRatings(_demoRatings.map(DishRating.fromMap));
+
+  /// True when demo customers have rated at least one dish.
+  static bool get hasDemoRatings => _demoRatings.isNotEmpty;
+
+  /// Resets Local Demo Mode ratings and orders. For tests.
+  static void resetDemoRatings() {
+    _demoRatings.clear();
+    _demoOrders.clear();
+    _demoOrderItems.clear();
   }
 
   /// Demo mode: reservations kept in memory for this app session.

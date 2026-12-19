@@ -58,7 +58,7 @@ reservations. They see "We could not reach the restaurant…".
 
 ## Part 3: Create the database
 
-The four files in `supabase/migrations/` create all tables, security rules and
+The six files in `supabase/migrations/` create all tables, security rules and
 the starting menu. They must be run **in this order**:
 
 | Order | File | What it creates |
@@ -68,6 +68,7 @@ the starting menu. They must be run **in this order**:
 | 3 | [`20261215000000_vat_and_restaurant_settings.sql`](migrations/20261215000000_vat_and_restaurant_settings.sql) | 15% VAT saved with every order (existing orders are filled in too), and the contact settings: WhatsApp, Instagram, Snapchat, TikTok and the VAT registration number |
 | 4 | [`20261217000000_owner_deals_boxes_rewards.sql`](migrations/20261217000000_owner_deals_boxes_rewards.sql) | The owner's September wishes: deal prices (Flash Deals), the Boxes category with the Mystery Box and Family Box, the offers the admin sets (delivery fee, free delivery, free items by order total) and the meal card. Points are no longer given or spent |
 | 5 | [`20261217100000_tables_and_delivery_apps.sql`](migrations/20261217100000_tables_and_delivery_apps.sql) | The table map for bookings (tables per branch, with seats, family section and place on the map; a table can't be double-booked within 2 hours) and the delivery app links shown on Home |
+| 6 | [`20261219000000_dish_ratings.sql`](migrations/20261219000000_dish_ratings.sql) | Dish ratings: customers give 1 to 5 stars (and an optional comment) to dishes from their completed orders, the menu shows each dish's average, and admins can hide a rating |
 
 For each file:
 
@@ -86,14 +87,15 @@ select
   (select count(*) from public.branches) as branches,
   (select count(*) from public.categories) as categories,
   (select count(*) from public.restaurant_settings) as settings,
-  (select count(*) from public.restaurant_tables) as tables;
+  (select count(*) from public.restaurant_tables) as tables,
+  (select count(*) from public.dish_ratings) as ratings;
 ```
 
-You should see `38` dishes, `2` branches, `6` categories, `1` settings row
-and `0` tables. The owner adds the tables in the admin area (Part 7, step 7).
+You should see `38` dishes, `2` branches, `6` categories, `1` settings row,
+`0` tables and `0` ratings. The owner adds the tables in the admin area (Part 7, step 7).
 
 **Already set up before December 2026?** If you ran files 1 and 2 earlier,
-you only need to run the files you haven't run yet (3, 4 and 5). Your existing
+you only need to run the files you haven't run yet (3, 4, 5 and 6). Your existing
 orders get their VAT filled in automatically.
 
 **Review the starting data with the owner.** The menu, prices, Arabic names,
@@ -292,8 +294,23 @@ when the customer asks for it, show as **Not suitable**.
 for each app that is switched on. Each button opens that app's link. With no
 apps added, the card doesn't show.
 
+### 7c. Dish ratings
+1. As staff, mark the order from step 1 **Completed** (if it isn't yet).
+2. As the customer, open **Profile → Rate your dishes**. The dishes from that
+   order are listed. Press **Rate**, choose the stars, add a comment if you
+   like, and press **Save rating**.
+3. Open **Menu** and find that dish.
+4. As the owner, open **Restaurant admin → Ratings**.
+
+**Expected:** the dish shows its average stars and the number of ratings, for
+example **4.0 (1)**. Admin → Ratings lists the rating with its comment and
+order number. Pressing **Hide** removes it from the dish's average (the menu
+shows the new figure after the menu reloads); **Show** puts it back. Customers
+never see comments. A dish from an order that isn't completed yet can't be
+rated.
+
 ### 8. Arabic
-Switch the app to Arabic and repeat steps 1, 5, 7 and 7b.
+Switch the app to Arabic and repeat steps 1, 5, 7, 7b and 7c.
 
 **Expected:** all text is in Arabic and laid out right to left.
 
@@ -334,6 +351,7 @@ from public.profiles order by updated_at desc limit 10;
 | **Contact & VAT** says "Settings not found" | File 3 was not run | Run file 3 from Part 3 |
 | **Offers** says "Offer settings not found" | File 4 was not run | Run file 4 from Part 3 |
 | **Tables** says "Tables not set up", or **Contact & VAT** says to run the tables and delivery apps migration | File 5 was not run | Run file 5 from Part 3 |
+| **Ratings** says "Ratings not set up", or customers see "Ratings are not available yet" | File 6 was not run | Run file 6 from Part 3 |
 | A customer sees "That table was just booked for this time" | Someone else booked that table for a time within 2 hours | Expected. The customer picks another table |
 | Saving **Contact & VAT** says it was not saved | The account is staff, not admin | Log in with the owner's admin account (Part 4) |
 | "Something in your cart is no longer available" | A dish or option was switched off in the admin area | Expected. The customer removes it and tries again |

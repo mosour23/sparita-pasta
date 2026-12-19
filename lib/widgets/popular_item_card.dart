@@ -6,6 +6,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../utils/saudi_formatters.dart';
 import 'chef_picks_section.dart' show AddToCartButton;
+import 'dish_rating_badge.dart';
 import 'food_item_image.dart';
 import 'food_item_options_sheet.dart';
 
@@ -92,24 +93,7 @@ class PopularItemCard extends StatelessWidget {
                                   color: AppColors.secondary,
                                 ),
                               ),
-                              if (item.rating > 0)
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.star_rounded,
-                                      size: 15,
-                                      color: AppColors.warning,
-                                    ),
-                                    const SizedBox(width: 2),
-                                    Text(
-                                      item.rating.toStringAsFixed(1),
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.labelMedium,
-                                    ),
-                                  ],
-                                ),
+                              if (item.rating > 0) DishRatingBadge(item: item),
                               if (showFeaturedBadge && item.isFeatured)
                                 _Tag(label: context.l10n.text("CHEF'S PICK")),
                             ],

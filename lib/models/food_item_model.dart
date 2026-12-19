@@ -11,7 +11,13 @@ class FoodItemModel {
   /// The price before a deal, shown crossed out. A dish is a flash deal
   /// when this is higher than [price].
   final double? originalPrice;
+
+  /// Average stars from customers' ratings, 0 when the dish has none.
   final double rating;
+
+  /// How many ratings [rating] comes from. 0 for the sample menu, whose
+  /// stars are examples.
+  final int ratingCount;
   final bool isFeatured;
 
   /// Local asset path, e.g. 'assets/caesar_salad.jpg'.
@@ -29,6 +35,7 @@ class FoodItemModel {
     required this.price,
     required this.rating,
     required this.imageAsset,
+    this.ratingCount = 0,
     this.isFeatured = false,
     this.originalPrice,
     this.nameArabic,
@@ -52,6 +59,26 @@ class FoodItemModel {
     if (before <= price || before <= 0) return 0;
     return ((before - price) / before * 100).round();
   }
+
+  /// The same dish with new rating figures.
+  FoodItemModel withRating(double average, int count) => FoodItemModel(
+    id: id,
+    name: name,
+    description: description,
+    nameArabic: nameArabic,
+    descriptionArabic: descriptionArabic,
+    categoryId: categoryId,
+    price: price,
+    originalPrice: originalPrice,
+    rating: average,
+    ratingCount: count,
+    isFeatured: isFeatured,
+    imageAsset: imageAsset,
+    imageUrl: imageUrl,
+    allergenCodes: allergenCodes,
+    optionGroups: optionGroups,
+    usesManagedOptions: usesManagedOptions,
+  );
 
   String localizedDescription(bool arabic) =>
       arabic && (descriptionArabic?.isNotEmpty ?? false)
@@ -90,7 +117,8 @@ class FoodItemModel {
       categoryId: row['category_id']?.toString() ?? '',
       price: (row['price_sar'] as num?)?.toDouble() ?? 0,
       originalPrice: (row['original_price_sar'] as num?)?.toDouble(),
-      rating: 0,
+      rating: (row['rating_average'] as num?)?.toDouble() ?? 0,
+      ratingCount: (row['rating_count'] as num?)?.toInt() ?? 0,
       imageAsset: isBundledAsset ? image! : '',
       imageUrl: isBundledAsset ? null : image,
       isFeatured: row['is_featured'] == true,

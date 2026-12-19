@@ -12,6 +12,7 @@ import '../l10n/app_localizations.dart';
 import '../models/order_offers.dart';
 import '../models/reservation.dart';
 import '../models/delivery_app_link.dart';
+import '../models/dish_rating.dart';
 import '../models/restaurant_info.dart';
 import '../models/restaurant_table.dart';
 import '../providers/branch_provider.dart';
@@ -22,6 +23,7 @@ import '../utils/saudi_formatters.dart';
 import '../utils/vat.dart';
 import '../widgets/food_item_image.dart';
 import '../widgets/table_map.dart';
+import 'rate_dishes_screen.dart' show StarRow;
 
 void _disposeAfterDialog(Iterable<TextEditingController> controllers) {
   Future<void>.delayed(const Duration(milliseconds: 500), () {
@@ -388,7 +390,7 @@ class _AdminDashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ar = context.l10n.isArabic;
     return DefaultTabController(
-      length: 7,
+      length: 8,
       child: Scaffold(
         appBar: AppBar(
           title: Text(ar ? 'إدارة المطعم' : 'Restaurant admin'),
@@ -451,6 +453,10 @@ class _AdminDashboard extends StatelessWidget {
                 icon: const Icon(Icons.local_offer_outlined),
                 text: ar ? 'العروض' : 'Offers',
               ),
+              Tab(
+                icon: const Icon(Icons.star_rate_rounded),
+                text: ar ? 'التقييمات' : 'Ratings',
+              ),
             ],
           ),
         ),
@@ -478,6 +484,9 @@ class _AdminDashboard extends StatelessWidget {
                       : _AdminOnlyMessage(isArabic: ar),
                   isAdmin
                       ? _OffersTab(repository: repository)
+                      : _AdminOnlyMessage(isArabic: ar),
+                  isAdmin
+                      ? _RatingsTab(repository: repository)
                       : _AdminOnlyMessage(isArabic: ar),
                 ],
               ),
@@ -3479,4 +3488,205 @@ void _showError(BuildContext context, Object error) {
   ScaffoldMessenger.of(
     context,
   ).showSnackBar(SnackBar(content: Text(_friendlyError(error))));
+}
+
+/// Admin > Ratings: every customer rating, newest first. Hiding a rating
+/// takes it out of the dish's average. Comments are never shown to customers.
+class _RatingsTab extends StatefulWidget {
+  const _RatingsTab({required this.repository});
+  final AdminRepository repository;
+
+  @override
+  State<_RatingsTab> createState() => _RatingsTabState();
+}
+
+class _RatingsTabState extends State<_RatingsTab> {
+  late Future<List<DishRating>> _future = widget.repository.ratings();
+  final Set<String> _saving = {};
+
+  void _reload() {
+    setState(() {
+      _future = widget.repository.ratings();
+    });
+  }
+
+  Future<void> _setHidden(DishRating rating, bool hidden) async {
+    setState(() {
+      _saving.add(rating.id);
+    });
+    try {
+      await widget.repository.setRatingHidden(rating.id, hidden);
+      if (mounted) await context.read<CatalogProvider>().refreshRatings();
+    } catch (error) {
+      if (mounted) _showError(context, error);
+    }
+    if (!mounted) return;
+    setState(() {
+      _saving.remove(rating.id);
+      _future = widget.repository.ratings();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = context.l10n.isArabic;
+    return FutureBuilder<List<DishRating>>(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          final error = snapshot.error!;
+          final missing =
+              error is PostgrestException &&
+              error.message.contains('dish_ratings');
+          if (missing) {
+            return _EmptyPanel(
+              icon: Icons.star_outline_rounded,
+              title: ar ? 'التقييمات غير جاهزة' : 'Ratings not set up',
+              message: ar
+                  ? 'شغّل ملف تقييمات الأطباق في قاعدة البيانات أولًا (راجع supabase/README.md).'
+                  : 'Run the dish ratings migration on the database first (see supabase/README.md).',
+              onRefresh: _reload,
+            );
+          }
+          return _ErrorPanel(error: error, onRetry: _reload);
+        }
+        final ratings = snapshot.data ?? const <DishRating>[];
+        if (ratings.isEmpty) {
+          // Scrolls on small phones with large text.
+          return ListView(
+            children: [
+              _EmptyPanel(
+                icon: Icons.star_outline_rounded,
+                title: ar ? 'لا توجد تقييمات بعد' : 'No ratings yet',
+                message: ar
+                    ? 'يقيّم العملاء الأطباق من طلباتهم المكتملة في الملف الشخصي > قيّم أطباقك.'
+                    : 'Customers rate dishes from their completed orders in Profile > Rate your dishes.',
+                onRefresh: _reload,
+              ),
+            ],
+          );
+        }
+        final hidden = ratings.where((rating) => rating.isHidden).length;
+        final textTheme = Theme.of(context).textTheme;
+        return RefreshIndicator(
+          onRefresh: () async => _reload(),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                context.l10n.ratingsCount(ratings.length, hidden),
+                style: textTheme.titleMedium,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                ar
+                    ? 'يرى العملاء متوسط نجوم كل طبق فقط. التعليقات لا تظهر لهم. التقييم المخفي لا يُحسب في المتوسط.'
+                    : "Customers see only each dish's average stars, never the comments. A hidden rating doesn't count toward the average.",
+                style: textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              for (final rating in ratings)
+                _RatingCard(
+                  rating: rating,
+                  saving: _saving.contains(rating.id),
+                  onSetHidden: (hide) => _setHidden(rating, hide),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _RatingCard extends StatelessWidget {
+  const _RatingCard({
+    required this.rating,
+    required this.saving,
+    required this.onSetHidden,
+  });
+
+  final DishRating rating;
+  final bool saving;
+  final ValueChanged<bool> onSetHidden;
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = context.l10n.isArabic;
+    final textTheme = Theme.of(context).textTheme;
+    final details = [
+      if (rating.createdAt != null)
+        _dateLabel(rating.createdAt!.toIso8601String()),
+      if (rating.orderNumber?.isNotEmpty ?? false) rating.orderNumber!,
+    ].join(' · ');
+    return Opacity(
+      opacity: rating.isHidden ? 0.6 : 1,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      context.l10n.text(rating.localizedDishName(ar)),
+                      style: textTheme.titleMedium,
+                    ),
+                  ),
+                  if (rating.isHidden)
+                    Chip(
+                      avatar: const Icon(
+                        Icons.visibility_off_outlined,
+                        size: 16,
+                      ),
+                      label: Text(ar ? 'مخفي' : 'Hidden'),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              StarRow(stars: rating.stars, size: 20),
+              const SizedBox(height: 6),
+              Text(
+                rating.comment.isEmpty
+                    ? (ar ? 'بدون تعليق' : 'No comment')
+                    : rating.comment,
+                style: rating.comment.isEmpty
+                    ? textTheme.bodySmall
+                    : textTheme.bodyMedium,
+              ),
+              if (details.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(details, style: textTheme.bodySmall),
+              ],
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton.icon(
+                  onPressed: saving
+                      ? null
+                      : () => onSetHidden(!rating.isHidden),
+                  icon: Icon(
+                    rating.isHidden
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                  label: Text(
+                    rating.isHidden
+                        ? (ar ? 'إظهار' : 'Show')
+                        : (ar ? 'إخفاء' : 'Hide'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
