@@ -19,6 +19,8 @@ const Map<String, String> operationsArabic = {
   'Your order is ready. Come to the branch and we will bring it to your car.':
       'طلبك جاهز. تعال إلى الفرع وسنحضره إلى سيارتك.',
   'Your order is ready to collect.': 'طلبك جاهز للاستلام.',
+  'Your order is ready and is on its way to your table.':
+      'طلبك جاهز وفي الطريق إلى طاولتك.',
   'Your order is on the way.': 'طلبك في الطريق إليك.',
   'Enjoy your meal!': 'بالعافية!',
   'This order was cancelled. Contact the branch if you have questions.':

@@ -560,7 +560,7 @@ List<ReportOrder> sampleReportOrders(
   required List<String> branchIds,
 }) {
   if (dishes.isEmpty || branchIds.isEmpty) return const [];
-  const types = ['Delivery', 'Personal Pickup', 'Car Pickup'];
+  const types = ['Delivery', 'Personal Pickup', 'Car Pickup', 'Dine-in'];
   const payments = ['Cash', 'Mada', 'Apple Pay', 'Visa / Mastercard'];
   // Busier in the evening, as the restaurant opens at 2 PM.
   const hourWeights = [

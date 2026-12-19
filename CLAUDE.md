@@ -57,6 +57,11 @@ and reservations kept in memory, no payment taken. Never commit keys.
   `lib/widgets/kitchen_printer_panel.dart` has Admin > Printer, the Print
   ticket button in Orders and the automatic printing timer. The web build
   can't print (browsers can't open raw network connections).
+- Dine-in: checkout offers **Dine-in** when the branch's `dine_in_enabled`
+  switch (Admin > Tables) is on and it has active tables
+  (`AdminRepository.dineInTables`). The customer picks a table on
+  `TableMap`; the table's id and number go in `delivery_details`, and
+  `place_order` checks the table and saves `table_id` and `table_number`.
 - `lib/screens/my_orders_screen.dart`: the customer's orders (route
   `/my-orders`, also opened from Profile and the order confirmation). Shows
   each step with its time from `orders.status_history`, checks again every

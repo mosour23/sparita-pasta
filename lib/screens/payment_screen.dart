@@ -394,6 +394,12 @@ Future<bool> showDemoOrderSuccessDialog(
       ? matchingBranches.first.localizedName(isArabicLocale)
       : order['branch_name']?.toString().trim() ?? '';
   final fulfillment = order['fulfillment_type']?.toString().trim() ?? '';
+  final details = order['delivery_details'];
+  final tableNumber = int.tryParse(
+    (details is Map ? details['table_number'] : null)?.toString() ??
+        order['table_number']?.toString() ??
+        '',
+  );
   final paymentMethod = order['payment_method']?.toString().trim() ?? '';
   final isArabic = context.l10n.isArabic;
   final double vat =
@@ -430,6 +436,8 @@ Future<bool> showDemoOrderSuccessDialog(
                 context.l10n.text(
                   isDemo
                       ? 'Demo only: this order was not sent to the restaurant and no payment was taken.'
+                      : tableNumber != null
+                      ? 'Your order was sent to the kitchen. Pay at your table.'
                       : 'Your order was sent to the restaurant. Pay when you receive it.',
                 ),
               ),
@@ -452,6 +460,12 @@ Future<bool> showDemoOrderSuccessDialog(
                 _ConfirmationValue(
                   label: context.l10n.text('Order type'),
                   value: context.l10n.text(fulfillment),
+                ),
+              if (tableNumber != null)
+                _ConfirmationValue(
+                  label: context.l10n.text('Your table'),
+                  value: context.l10n.tableNumber(tableNumber),
+                  singleLine: true,
                 ),
               if (paymentMethod.isNotEmpty)
                 _ConfirmationValue(

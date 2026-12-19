@@ -835,6 +835,7 @@ class _ReportBuilderState extends State<_ReportBuilder> {
       'Delivery',
       'Personal Pickup',
       'Car Pickup',
+      'Dine-in',
       for (final order in widget.overview.orders) order.fulfillmentType,
     }..removeWhere((type) => type.isEmpty);
 

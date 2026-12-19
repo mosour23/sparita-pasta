@@ -110,6 +110,11 @@ class AppLocalizations {
   String tableSummary(int number, int seats) =>
       '${tableNumber(number)} · ${tableSeats(seats)}';
 
+  /// Which branch's dining room the dine-in map shows.
+  String dineInBranchNote(String branchName) => isArabic
+      ? 'طاولات $branchName. يمكنك تغيير الفرع في الأسفل.'
+      : 'Tables at $branchName. You can change the branch below.';
+
   String tableTooSmall(int seats) => isArabic
       ? 'هذه الطاولة تتسع لـ ${tableSeats(seats)} فقط. اختر طاولة أكبر.'
       : 'This table has ${tableSeats(seats)}. Please choose a bigger one.';
@@ -173,6 +178,25 @@ class AppLocalizations {
     'Family Section': 'قسم العائلات',
     'Family Section (Privacy)': 'قسم العائلات (خصوصية)',
     'Your table': 'طاولتك',
+    'Dine-in': 'داخل المطعم',
+    'How would you like your order?': 'كيف تريد استلام طلبك؟',
+    'Order to your table in the restaurant and pay there':
+        'اطلب إلى طاولتك داخل المطعم وادفع هناك',
+    'Tap the table you are sitting at. Its number is on the table.':
+        'اضغط على الطاولة التي تجلس عليها. رقمها مكتوب على الطاولة.',
+    'No table chosen yet.': 'لم تختر طاولة بعد.',
+    'Please choose your table.': 'يرجى اختيار طاولتك.',
+    'Pay at your table when your food arrives':
+        'ادفع على طاولتك عند وصول طعامك',
+    'Card at your table': 'بطاقة على الطاولة',
+    'Your order is sent to the kitchen. Pay at your table; no payment is taken in the app.':
+        'يُرسل طلبك إلى المطبخ. ادفع على طاولتك؛ لا يتم الدفع داخل التطبيق.',
+    'Your order was sent to the kitchen. Pay at your table.':
+        'تم إرسال طلبك إلى المطبخ. ادفع على طاولتك.',
+    'This branch is not taking dine-in orders right now. Please choose pickup or delivery.':
+        'هذا الفرع لا يستقبل طلبات داخل المطعم الآن. يرجى اختيار الاستلام أو التوصيل.',
+    'That table is not taking orders right now. Please choose another table.':
+        'هذه الطاولة لا تستقبل طلبات الآن. يرجى اختيار طاولة أخرى.',
     'Let the restaurant choose': 'يختارها المطعم',
     'Pick on the map': 'اختر من الخريطة',
     'The restaurant will choose a table for you.':

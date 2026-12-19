@@ -71,6 +71,12 @@ class SupabaseOrderService implements OrderService {
 const connectionProblemMessage =
     'We could not reach the restaurant. Check your internet connection and try again.';
 
+const dineInUnavailableMessage =
+    'This branch is not taking dine-in orders right now. Please choose pickup or delivery.';
+
+const tableUnavailableMessage =
+    'That table is not taking orders right now. Please choose another table.';
+
 /// Turns a database error into a message the customer can act on.
 String orderErrorMessage(Object error) {
   final detail = error is PostgrestException
@@ -85,6 +91,12 @@ String orderErrorMessage(Object error) {
       detail.contains('Option not available') ||
       detail.contains('Check the')) {
     return 'Something in your cart is no longer available. Please review your cart and try again.';
+  }
+  if (detail.contains('Dine-in not available')) {
+    return dineInUnavailableMessage;
+  }
+  if (detail.contains('Table not available')) {
+    return tableUnavailableMessage;
   }
   if (detail.contains('Branch not available') ||
       detail.contains('Branch closed')) {

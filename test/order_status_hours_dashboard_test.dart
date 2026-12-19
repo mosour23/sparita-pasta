@@ -355,6 +355,10 @@ void main() {
       );
       expect(_order().currentStep, 2);
       expect(_order().reachedAt('confirmed'), _monday(19, 2));
+      expect(
+        orderStatusHint('ready', 'Dine-in'),
+        'Your order is ready and is on its way to your table.',
+      );
     });
 
     test('order again uses today\'s prices and skips what changed', () {
@@ -680,6 +684,11 @@ void main() {
       expect(find.text('Sales today'), findsOneWidget);
       expect(find.text('Best sellers, last 7 days'), findsOneWidget);
 
+      await tester.dragUntilVisible(
+        find.byKey(const ValueKey('report-copy')),
+        find.byKey(const ValueKey('admin-dashboard')),
+        const Offset(0, -300),
+      );
       await tester.ensureVisible(find.byKey(const ValueKey('report-copy')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('report-copy')));

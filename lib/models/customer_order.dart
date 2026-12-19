@@ -52,6 +52,8 @@ String orderStatusHint(
   'ready' =>
     fulfillmentType == 'Delivery'
         ? 'Your order is ready and will leave soon.'
+        : fulfillmentType == 'Dine-in'
+        ? 'Your order is ready and is on its way to your table.'
         : fulfillmentType == 'Car Pickup'
         ? 'Your order is ready. Come to the branch and we will bring it to your car.'
         : 'Your order is ready to collect.',
