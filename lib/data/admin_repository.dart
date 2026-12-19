@@ -78,6 +78,9 @@ class AdminRepository {
   static final List<Map<String, dynamic>> _demoRatings = [];
   static Map<String, dynamic> _demoOffers = const OrderOffers().toMap();
   static final List<Map<String, dynamic>> _demoTables = _sampleTables();
+
+  /// Demo dine-in switch per branch; a branch not listed takes dine-in.
+  static final Map<String, bool> _demoDineIn = {};
   static Map<String, dynamic> _demoRestaurantInfo = const RestaurantInfo()
       .toMap();
 
@@ -407,6 +410,51 @@ class AdminRepository {
       rethrow;
     }
   }
+
+  /// Whether customers can order to a table at this branch. Off until the
+  /// dine-in migration has been run, because the database refuses dine-in
+  /// orders without it.
+  Future<bool> dineInEnabled(String branchId) async {
+    if (isDemo) return _demoDineIn[branchId] ?? true;
+    try {
+      final row = await _client
+          .from('branches')
+          .select('dine_in_enabled')
+          .eq('id', branchId)
+          .maybeSingle();
+      return row?['dine_in_enabled'] == true;
+    } on PostgrestException catch (error) {
+      if (_isMissingDineInMigration(error)) return false;
+      rethrow;
+    }
+  }
+
+  /// Admin only: switches dine-in orders on or off for a branch.
+  Future<void> setDineInEnabled(String branchId, bool enabled) async {
+    if (isDemo) {
+      _demoDineIn[branchId] = enabled;
+      return;
+    }
+    final rows = await _client
+        .from('branches')
+        .update({'dine_in_enabled': enabled})
+        .eq('id', branchId)
+        .select('id');
+    // Row security skips the change without an error for non-admins.
+    if (rows.isEmpty) {
+      throw StateError('Only an admin can change dine-in for a branch.');
+    }
+  }
+
+  /// The tables a customer can order to at this branch, or none when the
+  /// branch takes no dine-in orders.
+  Future<List<RestaurantTable>> dineInTables(String branchId) async {
+    if (!await dineInEnabled(branchId)) return const [];
+    return tables(branchId);
+  }
+
+  static bool _isMissingDineInMigration(PostgrestException error) =>
+      error.message.contains('dine_in_enabled');
 
   /// Ids of the tables booked within two hours of [date] at [time]
   /// (`HH:MM`).
@@ -779,6 +827,7 @@ class AdminRepository {
       ..clear()
       ..addAll(_sampleTables());
     _localReservations.clear();
+    _demoDineIn.clear();
   }
 
   static List<Map<String, dynamic>> _copyRows(

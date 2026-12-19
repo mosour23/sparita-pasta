@@ -58,7 +58,7 @@ reservations. They see "We could not reach the restaurant…".
 
 ## Part 3: Create the database
 
-The six files in `supabase/migrations/` create all tables, security rules and
+The seven files in `supabase/migrations/` create all tables, security rules and
 the starting menu. They must be run **in this order**:
 
 | Order | File | What it creates |
@@ -69,6 +69,7 @@ the starting menu. They must be run **in this order**:
 | 4 | [`20261217000000_owner_deals_boxes_rewards.sql`](migrations/20261217000000_owner_deals_boxes_rewards.sql) | The owner's September wishes: deal prices (Flash Deals), the Boxes category with the Mystery Box and Family Box, the offers the admin sets (delivery fee, free delivery, free items by order total) and the meal card. Points are no longer given or spent |
 | 5 | [`20261217100000_tables_and_delivery_apps.sql`](migrations/20261217100000_tables_and_delivery_apps.sql) | The table map for bookings (tables per branch, with seats, family section and place on the map; a table can't be double-booked within 2 hours) and the delivery app links shown on Home |
 | 6 | [`20261219000000_dish_ratings.sql`](migrations/20261219000000_dish_ratings.sql) | Dish ratings: customers give 1 to 5 stars (and an optional comment) to dishes from their completed orders, the menu shows each dish's average, and admins can hide a rating |
+| 7 | [`20261219100000_dine_in.sql`](migrations/20261219100000_dine_in.sql) | Dine-in orders: customers in the restaurant order to their table from the app and pay at the table. Each branch gets a dine-in switch (on by default), and orders keep the table number |
 
 For each file:
 
@@ -95,7 +96,7 @@ You should see `38` dishes, `2` branches, `6` categories, `1` settings row,
 `0` tables and `0` ratings. The owner adds the tables in the admin area (Part 7, step 7).
 
 **Already set up before December 2026?** If you ran files 1 and 2 earlier,
-you only need to run the files you haven't run yet (3, 4, 5 and 6). Your existing
+you only need to run the files you haven't run yet (3, 4, 5, 6 and 7). Your existing
 orders get their VAT filled in automatically.
 
 **Review the starting data with the owner.** The menu, prices, Arabic names,
@@ -309,8 +310,21 @@ shows the new figure after the menu reloads); **Show** puts it back. Customers
 never see comments. A dish from an order that isn't completed yet can't be
 rated.
 
+### 7d. Dine-in order
+1. Make sure the branch has at least one table (step 7) and that
+   **Restaurant admin → Tables → Dine-in orders** is on.
+2. As a customer, add a dish and open **Checkout**. Choose **Dine-in**.
+3. Tap a table on the map, fill in name and phone, and press **Place Order**.
+4. As staff, open **Restaurant admin → Orders**.
+
+**Expected:** checkout shows no address and no delivery fee, and says to pay
+at the table. Without a table it says "Please choose your table." The order
+shows **Dine-in · Table N** in Orders, and the kitchen ticket prints
+**TABLE N** at the top. When **Dine-in orders** is off, or the branch has no
+tables switched on, customers don't see the Dine-in choice.
+
 ### 8. Arabic
-Switch the app to Arabic and repeat steps 1, 5, 7, 7b and 7c.
+Switch the app to Arabic and repeat steps 1, 5, 7, 7b, 7c and 7d.
 
 **Expected:** all text is in Arabic and laid out right to left.
 
@@ -352,6 +366,8 @@ from public.profiles order by updated_at desc limit 10;
 | **Offers** says "Offer settings not found" | File 4 was not run | Run file 4 from Part 3 |
 | **Tables** says "Tables not set up", or **Contact & VAT** says to run the tables and delivery apps migration | File 5 was not run | Run file 5 from Part 3 |
 | **Ratings** says "Ratings not set up", or customers see "Ratings are not available yet" | File 6 was not run | Run file 6 from Part 3 |
+| Customers don't see **Dine-in**, or the **Dine-in orders** switch won't stay on | File 7 was not run, the switch is off, or the branch has no tables switched on | Run file 7 from Part 3, turn the switch on, and add a table |
+| A customer sees "That table is not taking orders right now" | The table was switched off or deleted after the customer opened checkout | Expected. The customer picks another table |
 | A customer sees "That table was just booked for this time" | Someone else booked that table for a time within 2 hours | Expected. The customer picks another table |
 | Saving **Contact & VAT** says it was not saved | The account is staff, not admin | Log in with the owner's admin account (Part 4) |
 | "Something in your cart is no longer available" | A dish or option was switched off in the admin area | Expected. The customer removes it and tries again |

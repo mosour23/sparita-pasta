@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 import '../models/food_item_model.dart';
 import '../models/order_offers.dart';
 import '../models/restaurant_branch.dart';
+import '../models/restaurant_table.dart';
+import '../data/admin_repository.dart';
 import '../data/order_service.dart';
 import '../data/supabase_config.dart';
 import '../providers/cart_provider.dart';
@@ -22,6 +24,7 @@ import '../utils/saudi_formatters.dart';
 import '../utils/vat.dart';
 import '../widgets/contact_social_section.dart';
 import '../widgets/section_header.dart';
+import '../widgets/table_map.dart';
 import 'payment_screen.dart';
 
 class CheckoutScreen extends StatefulWidget {
@@ -53,6 +56,42 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   String _paymentMethod = 'Cash';
   bool _submitted = false;
   bool _isSubmitting = false;
+
+  /// Order type for customers sitting in the restaurant. Offered when the
+  /// chosen branch takes dine-in orders and has tables switched on.
+  static const String _dineIn = 'Dine-in';
+  String? _dineInBranchId;
+  List<RestaurantTable> _dineInTables = const [];
+  String? _tableId;
+  int _dineInRequest = 0;
+
+  bool get _isDineIn => _deliveryMethod == _dineIn;
+
+  RestaurantTable? get _selectedTable =>
+      _dineInTables.where((table) => table.id == _tableId).firstOrNull;
+
+  AdminRepository get _tablesSource {
+    final client = SupabaseConfig.client;
+    return client == null ? AdminRepository.demo() : AdminRepository(client);
+  }
+
+  /// Loads the tables a customer can order to at [branchId].
+  Future<void> _loadDineIn(String branchId) async {
+    _dineInBranchId = branchId;
+    final request = ++_dineInRequest;
+    List<RestaurantTable> tables;
+    try {
+      tables = await _tablesSource.dineInTables(branchId);
+    } catch (_) {
+      tables = const [];
+    }
+    if (!mounted || request != _dineInRequest) return;
+    setState(() {
+      _dineInTables = tables;
+      if (_selectedTable == null) _tableId = null;
+      if (tables.isEmpty && _isDineIn) _deliveryMethod = 'Delivery';
+    });
+  }
 
   @override
   void dispose() {
@@ -203,6 +242,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final orderId = 'demo_${createdAt.microsecondsSinceEpoch}';
     final reference = 'DEMO-${createdAt.millisecondsSinceEpoch}';
     final OrderService? orderService = SupabaseConfig.orderService;
+    final RestaurantTable? table = _isDineIn ? _selectedTable : null;
     final deliveryAddress = _deliveryMethod == 'Delivery'
         ? _deliveryAddressController.text.trim()
         : null;
@@ -220,6 +260,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       },
       if (_deliveryMethod == 'Personal Pickup')
         'pickup_location': branch.localizedAddress(false),
+      if (_isDineIn && table != null) ...{
+        'table_id': table.id,
+        'table_number': '${table.number}',
+      },
     };
 
     final demoOrder = <String, dynamic>{
@@ -235,6 +279,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ? null
           : '$deliveryAddress, $deliveryArea',
       'delivery_details': deliveryDetails,
+      if (table != null) 'table_number': table.number,
       'branch_id': branch.id,
       'branch_name': branch.localizedName(false),
       'branch_address': branch.localizedAddress(false),
@@ -408,6 +453,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             (candidate) => candidate.id == _selectedBranchId,
             orElse: () => branches.first,
           );
+    if (selectedBranch != null && selectedBranch.id != _dineInBranchId) {
+      final branchId = selectedBranch.id;
+      _dineInBranchId = branchId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _dineInBranchId == branchId) _loadDineIn(branchId);
+      });
+    }
     final double rewardDiscount = _rewardDiscountFor(loyalty, cart);
     final double promoDiscount = _promoDiscountFor(cart.total, rewardDiscount);
     final double discount = rewardDiscount + promoDiscount;
@@ -475,9 +527,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 children: [
                   _DemoNotice(
                     text: l10n.text(
-                      isLive
-                          ? 'Your order is sent to the restaurant. Pay when you receive it; no payment is taken in the app.'
-                          : 'Demo preview only. Orders are not sent and payments are not taken.',
+                      !isLive
+                          ? 'Demo preview only. Orders are not sent and payments are not taken.'
+                          : _isDineIn
+                          ? 'Your order is sent to the kitchen. Pay at your table; no payment is taken in the app.'
+                          : 'Your order is sent to the restaurant. Pay when you receive it; no payment is taken in the app.',
                     ),
                   ),
                   const SizedBox(height: AppSpacing.xl),
@@ -491,7 +545,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   const SizedBox(height: AppSpacing.sm),
                   _OrderItemsCard(items: cart.items),
                   const SizedBox(height: AppSpacing.section),
-                  _SectionTitle(title: l10n.text('Delivery or Pickup')),
+                  _SectionTitle(
+                    title: l10n.text(
+                      _dineInTables.isEmpty
+                          ? 'Delivery or Pickup'
+                          : 'How would you like your order?',
+                    ),
+                  ),
                   const SizedBox(height: AppSpacing.md),
                   _ChoiceCard(
                     title: l10n.text('Delivery'),
@@ -517,6 +577,28 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     selected: _deliveryMethod == 'Car Pickup',
                     onTap: () => setState(() => _deliveryMethod = 'Car Pickup'),
                   ),
+                  if (_dineInTables.isNotEmpty)
+                    _ChoiceCard(
+                      title: l10n.text('Dine-in'),
+                      subtitle: l10n.text(
+                        'Order to your table in the restaurant and pay there',
+                      ),
+                      icon: Icons.table_restaurant_rounded,
+                      selected: _isDineIn,
+                      onTap: () => setState(() => _deliveryMethod = _dineIn),
+                    ),
+                  if (_isDineIn && _dineInTables.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    _DineInTablePicker(
+                      tables: _dineInTables,
+                      selected: _selectedTable,
+                      branchName: branches.length > 1 && selectedBranch != null
+                          ? l10n.text(selectedBranch.localizedName(arabic))
+                          : null,
+                      onChanged: (table) =>
+                          setState(() => _tableId = table?.id),
+                    ),
+                  ],
                   if (_deliveryMethod == 'Car Pickup') ...[
                     const SizedBox(height: AppSpacing.sm),
                     _CarDetailsFields(
@@ -622,8 +704,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           )
                           .toList(),
                       onChanged: (id) {
-                        if (id != null) {
-                          setState(() => _selectedBranchId = id);
+                        if (id != null && id != _selectedBranchId) {
+                          setState(() {
+                            _selectedBranchId = id;
+                            _tableId = null;
+                          });
                         }
                       },
                     ),
@@ -634,7 +719,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   _SectionTitle(title: l10n.text('Payment Method')),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
-                    l10n.text('Pay when you receive your order'),
+                    l10n.text(
+                      _isDineIn
+                          ? 'Pay at your table when your food arrives'
+                          : 'Pay when you receive your order',
+                    ),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: AppSpacing.md),
@@ -650,7 +739,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             setState(() => _paymentMethod = 'Cash'),
                       ),
                       _PaymentChip(
-                        label: l10n.text('Card at handoff'),
+                        label: l10n.text(
+                          _isDineIn ? 'Card at your table' : 'Card at handoff',
+                        ),
                         icon: Icons.credit_card_rounded,
                         selected: _paymentMethod == 'Card at handoff',
                         onSelected: () =>
@@ -1239,6 +1330,102 @@ class _ChoiceCard extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The table map for a dine-in order. The customer taps the table they sit
+/// at; the order can't be placed until one is chosen.
+class _DineInTablePicker extends StatelessWidget {
+  const _DineInTablePicker({
+    required this.tables,
+    required this.selected,
+    required this.onChanged,
+    this.branchName,
+  });
+
+  final List<RestaurantTable> tables;
+  final RestaurantTable? selected;
+  final ValueChanged<RestaurantTable?> onChanged;
+
+  /// Shown when the restaurant has more than one branch, so the customer
+  /// sees which dining room this is.
+  final String? branchName;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    return FormField<String>(
+      // A new branch shows a new dining room, so start the field again.
+      key: ValueKey('dine-in-${tables.first.branchId}'),
+      initialValue: selected?.id,
+      validator: (id) => tables.any((table) => table.id == id)
+          ? null
+          : l10n.text('Please choose your table.'),
+      builder: (field) => Container(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: AppColors.cardSurface,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          border: Border.all(
+            color: field.hasError
+                ? Theme.of(context).colorScheme.error
+                : AppColors.outline,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l10n.text('Your table'), style: textTheme.titleSmall),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              l10n.text(
+                'Tap the table you are sitting at. Its number is on the table.',
+              ),
+              style: textTheme.bodySmall,
+            ),
+            if (branchName != null) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                l10n.dineInBranchNote(branchName!),
+                style: textTheme.bodySmall,
+              ),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            TableMap(
+              tables: tables,
+              spotOf: (table) => table.id == selected?.id
+                  ? TableSpot.selected
+                  : TableSpot.free,
+              labelOf: (table) => l10n.tableSummary(table.number, table.seats),
+              onTableTap: (table) {
+                onChanged(table.id == selected?.id ? null : table);
+                field.didChange(table.id == selected?.id ? null : table.id);
+                HapticFeedback.selectionClick();
+              },
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              selected == null
+                  ? l10n.text('No table chosen yet.')
+                  : l10n.tableSummary(selected!.number, selected!.seats),
+              style: selected == null
+                  ? textTheme.bodySmall
+                  : textTheme.titleSmall?.copyWith(color: AppColors.primary),
+            ),
+            if (field.hasError) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                field.errorText!,
+                style: textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
